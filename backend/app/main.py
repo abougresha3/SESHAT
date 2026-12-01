@@ -18,7 +18,7 @@ from .ai import generate_spec
 from .auth import create_token, current_user, hash_password, optional_user, verify_password
 from .db import Design, SessionLocal, User, get_db, init_db
 from .pipeline import build, design_dir, sheet_previews, zip_bundle
-from .spec import FurnitureSpec, FurnitureType
+from .spec import FurnitureSpec, FurnitureType, ProfilePoint, RefBox
 
 app = FastAPI(title="Seshat", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
@@ -221,6 +221,59 @@ def update_design(design_id: int, body: SpecUpdate, user: User = Depends(current
     result = build(body.spec, d.id, fmts)
     d.spec, d.name, d.category = body.spec.model_dump(mode="json"), body.spec.name, body.spec.furniture_type.value
     d.panels, d.stats, d.thumbnail_svg, d.formats = result["panels"], result["stats"], result["thumbnail"], fmts
+    db.commit()
+    return design_out(d, full=True, viewer=user)
+
+
+class FitUpdate(BaseModel):
+    """Result of the 'Match reference' step: the user's traced silhouette and photo alignment."""
+    profile: list[ProfilePoint] = Field(min_length=3, max_length=40)
+    ref_box: RefBox
+    ref_flip: bool = False
+    band_width: float = Field(ge=30, le=300)
+    rib_gap: float = Field(ge=3, le=300)
+    depth: float = Field(ge=150, le=2500)
+    height: float = Field(ge=150, le=2800)
+    width: Optional[float] = Field(default=None, ge=200, le=4000)
+
+
+@app.put("/api/designs/{design_id}/fit")
+def fit_to_reference(design_id: int, body: FitUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Available on every plan: matching the user's own reference is the core accuracy guarantee."""
+    d = _own(db, design_id, user)
+    data = dict(d.spec)
+    data.update(construction="ribbed", profile=[p.model_dump() for p in body.profile], ref_box=body.ref_box.model_dump(),
+                ref_flip=body.ref_flip, band_width=body.band_width, rib_gap=body.rib_gap,
+                depth=body.depth, height=body.height)
+    if body.width:
+        data["width"] = body.width
+    if data.get("furniture_type") not in ("chair", "lounge_chair", "bench", "coffee_table", "table", "bookshelf"):
+        data["furniture_type"] = "lounge_chair"
+    spec = FurnitureSpec(**data)
+    result = build(spec, d.id, d.formats)
+    d.spec, d.category = spec.model_dump(mode="json"), spec.furniture_type.value
+    d.panels, d.stats, d.thumbnail_svg = result["panels"], result["stats"], result["thumbnail"]
+    db.commit()
+    return design_out(d, full=True, viewer=user)
+
+
+@app.post("/api/designs/{design_id}/reference")
+async def upload_reference(design_id: int, image: UploadFile = File(...), user: User = Depends(current_user),
+                           db: Session = Depends(get_db)):
+    d = _own(db, design_id, user)
+    if image.content_type not in ALLOWED_MIME:
+        raise HTTPException(400, "Reference must be a JPEG, PNG, WEBP or GIF image")
+    data = await image.read()
+    if len(data) > MAX_IMAGE:
+        raise HTTPException(413, "Image too large (max 8 MB)")
+    ext = {"image/png": "png", "image/webp": "webp", "image/gif": "gif"}.get(image.content_type, "jpg")
+    folder = design_dir(d.id)
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("reference.*"):
+        old.unlink()
+    ref = folder / f"reference.{ext}"
+    ref.write_bytes(data)
+    d.reference_image = str(ref)
     db.commit()
     return design_out(d, full=True, viewer=user)
 

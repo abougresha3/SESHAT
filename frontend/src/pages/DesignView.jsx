@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FORMAT_INFO, api, downloadBundle, prettyType } from '../api.js'
 import { useAuth } from '../App.jsx'
 import Viewer3D from '../components/Viewer3D.jsx'
 import PartSVG, { HoleLegend } from '../components/PartSVG.jsx'
+import ProfileTracer from '../components/ProfileTracer.jsx'
 
 export default function DesignView() {
   const { id } = useParams()
@@ -11,7 +12,8 @@ export default function DesignView() {
   const nav = useNavigate()
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
-  const [tab, setTab] = useState('parts')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(params.get('tab') || 'parts')
   const [explode, setExplode] = useState(0)
   const [sel, setSel] = useState(null)
   const [msg, setMsg] = useState('')
@@ -90,11 +92,26 @@ export default function DesignView() {
       </div>
 
       <div className="tabs">
-        {[['parts', 'CNC parts'], ['sheets', 'Nested sheets'], ['downloads', 'Downloads'], ['edit', 'Edit parameters']].map(([k, l]) => (
+        {[['match', 'Match reference'], ['parts', 'CNC parts'], ['sheets', 'Nested sheets'], ['downloads', 'Downloads'], ['edit', 'Edit parameters']].map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
       {msg && <div className="alert error">{msg} {msg.includes('plan') || msg.includes('upgrade') || msg.includes('Pro') ? <Link to="/pricing">Upgrade</Link> : null}</div>}
+
+      {tab === 'match' && (
+        owner ? (
+          <>
+            {d.spec.construction !== 'ribbed' && (
+              <div className="alert info">Tracing a curve turns this into a <strong>curved-rib</strong> design (sculptural, wavy or slatted pieces).
+                Boxy pieces such as cabinets are matched with the size fields under “Edit parameters”.</div>
+            )}
+            <ProfileTracer key={d.id} design={d} onSaved={setD} />
+          </>
+        ) : (
+          <div className="card"><p>Remix this design into your studio to match it against your own reference photo.</p>
+            <Link className="btn" to={user ? `/studio?template=${d.id}` : '/register'}>Remix</Link></div>
+        )
+      )}
 
       {tab === 'parts' && (
         <div>

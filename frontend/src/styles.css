@@ -209,3 +209,36 @@ a.lib-card:hover { transform: translateY(-2px); }
 .footer { border-top: 1px solid var(--line); padding: 28px 0; margin-top: 40px; }
 .footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .footer p { margin: 0; font-size: 13px; }
+
+/* match reference / tracer */
+.tracer { display: flex; flex-direction: column; gap: 14px; }
+.tracer-help { padding: 14px 18px; }
+.tracer-help ol { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+.key { font-weight: 600; }
+.box-key { color: var(--accent); }
+.tracer-grid { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: start; }
+@media (max-width: 960px) { .tracer-grid { grid-template-columns: 1fr; } }
+.tracer-stage { padding: 12px; }
+.tracer-canvas { position: relative; width: 100%; border-radius: 10px; overflow: hidden; background: var(--surface-2); user-select: none; }
+.tracer-canvas img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.tracer-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.tracer-canvas svg.adding { cursor: crosshair; }
+.t-box { fill: transparent; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 10 6; vector-effect: non-scaling-stroke; }
+.t-handle { fill: var(--accent); stroke: #fff; stroke-width: 2; cursor: nwse-resize; }
+.t-band { fill: #1f8fff; stroke: #0b5fbf; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
+.t-center { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.t-pt { cursor: grab; }
+.t-pt circle + circle { fill: #fff; stroke: #0b5fbf; stroke-width: 3; }
+.t-pt circle.first { fill: #2e9d57; }
+.t-pt circle.last { fill: #d9632b; }
+.t-pt text { font: 600 18px Inter, sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.6); stroke-width: 3px; pointer-events: none; }
+.t-front { font: 700 16px Inter, sans-serif; fill: var(--accent); paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; letter-spacing: .08em; }
+.tracer-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 10px; }
+.tracer-tools label { flex-direction: row; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { background: transparent; border: 0; padding: 7px 12px; font: 600 13px Inter; color: var(--text); cursor: pointer; }
+.seg button.on { background: var(--accent); color: #fff; }
+.tracer-side { display: flex; flex-direction: column; gap: 10px; }
+.adv.one { grid-template-columns: 1fr; }
+label.check { flex-direction: row; align-items: center; color: var(--text); }
+.tracer-empty { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }

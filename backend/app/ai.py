@@ -12,11 +12,11 @@ import os
 import re
 from typing import Optional
 
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from pydantic import Field
 
-from .spec import FurnitureSpec, FurnitureType, ProfilePoint, default_spec
+from .spec import FurnitureSpec, FurnitureType, ProfilePoint, RefBox, default_spec
 
 
 class AISpec(FurnitureSpec):
@@ -27,6 +27,8 @@ class AISpec(FurnitureSpec):
     profile: List[ProfilePoint] = Field(description=FurnitureSpec.model_fields["profile"].description)
     band_width: float = Field(description=FurnitureSpec.model_fields["band_width"].description)
     rib_gap: float = Field(description=FurnitureSpec.model_fields["rib_gap"].description)
+    ref_box: Optional[RefBox] = Field(description=FurnitureSpec.model_fields["ref_box"].description)
+    ref_flip: bool = Field(description=FurnitureSpec.model_fields["ref_flip"].description)
 
 log = logging.getLogger("seshat.ai")
 
@@ -63,7 +65,15 @@ Construction - choose the one that can actually reproduce the reference:
   * band_width = the depth of the curved band of each rib in mm (a 3.5 inch slat = ~90 mm).
   * rib_gap = the air gap between ribs in mm (estimate from the photo; 15-40 typical).
   * thickness = rib sheet thickness (usually 18). width = total width across all ribs.
-  * use furniture_type "lounge_chair" for reclined/lounge seating."""
+  * use furniture_type "lounge_chair" for reclined/lounge seating.
+
+Reference alignment (the client checks your result by overlaying it on their photo):
+- ref_box = the tight bounding box of the furniture piece in the photo, as fractions of the image
+  (x, y = top-left corner; w, h = size). Null when there is no photo.
+- ref_flip = true when the piece's front faces the right-hand side of the photo.
+- For ribbed pieces, trace `profile` in that same box so the curve lands on the photo's silhouette:
+  y measured from the FRONT edge of the box toward the back, z from the BOTTOM of the box upward.
+- If the photo is a side view, make depth/height follow the box proportions."""
 
 
 def _has_credentials() -> bool:

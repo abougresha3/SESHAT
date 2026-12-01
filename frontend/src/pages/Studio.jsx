@@ -66,7 +66,7 @@ export default function Studio() {
     try {
       const d = await api('/designs', { method: 'POST', form })
       await refresh()
-      nav(`/designs/${d.id}`)
+      nav(`/designs/${d.id}${image ? '?tab=match' : ''}`)
     } catch (e2) { setErr(e2.message); setBusy(false) }
   }
 

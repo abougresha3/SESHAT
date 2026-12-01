@@ -8,7 +8,7 @@ All dimensions are millimetres.
 from __future__ import annotations
 
 from enum import Enum
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -57,6 +57,15 @@ class ProfilePoint(BaseModel):
     z: float = Field(ge=0, le=1, description="0 = floor, 1 = top of the piece.")
 
 
+class RefBox(BaseModel):
+    """Where the furniture sits in the reference photo, as fractions of the image size."""
+
+    x: float = Field(ge=0, le=1, description="Left edge of the furniture in the photo (0 = image left).")
+    y: float = Field(ge=0, le=1, description="Top edge of the furniture in the photo (0 = image top).")
+    w: float = Field(gt=0, le=1, description="Width of the furniture's bounding box as a fraction of image width.")
+    h: float = Field(gt=0, le=1, description="Height of the furniture's bounding box as a fraction of image height.")
+
+
 class FurnitureSpec(BaseModel):
     name: str = Field(description="Short product-style name, e.g. 'Oslo Oak Sideboard'.")
     furniture_type: FurnitureType
@@ -89,6 +98,10 @@ class FurnitureSpec(BaseModel):
                               description="Ribbed only: depth of the curved band of each rib in mm (60-120 typical).")
     rib_gap: float = Field(default=25, ge=3, le=300,
                            description="Ribbed only: air gap between neighbouring ribs in mm.")
+    ref_box: Optional[RefBox] = Field(
+        default=None, description="Bounding box of the furniture in the reference photo (null if no photo).")
+    ref_flip: bool = Field(
+        default=False, description="True if the piece's FRONT faces the RIGHT side of the photo.")
 
 
 # Normalised side-profile centre lines for ribbed pieces (y: front->back, z: floor->top)

@@ -13,6 +13,8 @@ Two construction modes, chosen by the AI from the photo and brief:
 - **Flat panels**: cabinets, sideboards, shelving, wardrobes, tables, desks, beds, with confirmat, shelf-pin and hinge-cup drilling.
 - **Curved ribs**: sculptural, wavy or slatted pieces (e.g. a wave lounge chair). The AI traces the side silhouette; Seshat cuts identical plywood ribs to that curve, spaces them across the width, and drills them for M8 threaded rods + spacer tubes (listed in the cut list).
 
+**Match reference (accuracy guarantee):** after generating from a photo, the design opens on a *Match reference* tab. The rib's exact cut outline is drawn over the user's photo; they frame the piece with a box, drag the curve points onto the silhouette, set the band depth and real size, and save. The model, CAD files and CNC plans regenerate from that trace. With `ANTHROPIC_API_KEY` set, Claude pre-places the box and curve; without it, the user traces from a preset. Available on every plan.
+
 Plus: public **library** of remixable templates, accounts, **monthly subscriptions** (Starter free / Pro $29 / Studio $79) with quotas and format gating, parametric re-editing, 3D viewer with exploded view.
 
 ## Architecture
