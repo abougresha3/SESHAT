@@ -24,6 +24,12 @@ backend/   FastAPI + SQLAlchemy
   app/main.py        REST API + serves the built SPA
 ```
 
+## Demo deployment (free, one click)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/abougresha3/SESHAT)
+
+Uses `render.yaml` (Docker, free plan). Leave the Stripe fields empty for demo billing; add `ANTHROPIC_API_KEY` to enable Claude photo reading. The free plan sleeps after inactivity and has no persistent disk, so test accounts and designs reset on restart.
+
 ## Run locally
 
 ```bash
