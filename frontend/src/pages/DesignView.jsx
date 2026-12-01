@@ -229,7 +229,7 @@ function SpecEditor({ d, onSaved, ent }) {
 }
 
 const BUNDLE_INFO = {
-  rhino: { title: 'Rhino + Grasshopper', hint: 'Open the .3dm in Rhino 7/8. Paste the .py into a GhPython / Python 3 component for the parametric version.' },
+  rhino: { title: 'Rhino + Grasshopper', hint: 'Open the .3dm in Rhino 7/8. In Grasshopper, File > Open the .ghx: it runs straight away with Explode, Flat CNC layout and Bake to Rhino controls.' },
   sketchup: { title: 'SketchUp', hint: 'Import the .dae (File → Import), or run the .rb in the Ruby Console to build named groups, then Save As .skp.' },
   '3dsmax': { title: '3ds Max', hint: 'Scripting → Run Script… on the .ms (builds named parts in mm, then Save As .max), or import the .obj.' },
   cnc: { title: 'CNC 2D plans', hint: 'One DXF per part (layers: CUT_OUTSIDE, DRILL_*, POCKET_HINGE), nested sheets, front/side/top drawings and the cut list.' },

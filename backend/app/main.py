@@ -323,7 +323,7 @@ def reference(design_id: int, user: User = Depends(current_user), db: Session = 
 
 
 BUNDLES = ("rhino", "sketchup", "3dsmax", "cnc")
-FILE_LABELS = {".3dm": "Rhino model", ".py": "Grasshopper component", ".rb": "SketchUp builder script",
+FILE_LABELS = {".3dm": "Rhino model", ".ghx": "Grasshopper definition (open in Grasshopper)", ".py": "Grasshopper script (paste)", ".rb": "SketchUp builder script",
                ".dae": "SketchUp / Collada model", ".ms": "3ds Max builder script", ".obj": "OBJ mesh",
                ".mtl": "OBJ materials", ".dxf": "CNC DXF", ".svg": "Sheet preview", ".csv": "Cut list",
                ".json": "Parametric spec"}

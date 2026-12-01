@@ -228,7 +228,7 @@ const SHADE = { carcass: 1, top: .92, shelf: 1.06, back: .8, door: 1.1, drawer_f
 function tint(hex, f) {
   let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   c = f >= 1 ? c.map((v) => v + (255 - v) * (f - 1) * 1.6) : c.map((v) => v * f);
-  return '#' + c.map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+  return '#' + c.map((v) => clamp(Math.trunc(v), 0, 255).toString(16).padStart(2, '0')).join(''); // truncates like the backend
 }
 const signedArea = (p) => p.reduce((a, q, i) => { const n = p[(i + 1) % p.length]; return a + q[0] * n[1] - n[0] * q[1] }, 0) / 2;
 const triCache = new Map();
@@ -685,13 +685,181 @@ for p in PANELS:
 `;
 }
 
+// ---- Grasshopper definition (.ghx): opens ready to run (mirrors backend/app/exporters/ghx.py)
+const GH = { PY: '410755b1-224a-4c1e-a407-bf32fb45ea7e', SLIDER: '57da07bd-ecab-415d-9d86-af36d7073abc', TOGGLE: '2e78987b-9dfb-42a2-8b76-3923ac8bd91a', PANEL: '59e0b89a-e487-49f8-bab8-b5bab16be14c', IN: '84fa917c-1ed8-4db3-8be1-7bdc4a6495a2', OUT: '8ec86459-bf01-4409-baee-174d0d2b13d0', NONE: '87f87f55-5b71-41f4-8aea-21d494016f81', BOOL: 'd60527f5-b5af-4ef6-8970-5f96fe412559', STR: '37261734-eec7-4f50-b6a8-b8d1f3c4396b', ZERO: '00000000-0000-0000-0000-000000000000' };
+const GH_TYPES = { bool: ['gh_bool', 1], int: ['gh_int32', 3], single: ['gh_single', 5], double: ['gh_double', 6], date: ['gh_date', 8], guid: ['gh_guid', 9], string: ['gh_string', 10], point: ['gh_drawing_point', 30], pointf: ['gh_drawing_pointf', 31], size: ['gh_drawing_size', 32], rectf: ['gh_drawing_rectanglef', 35], color: ['gh_drawing_color', 36], version: ['gh_version', 80] };
+const GH_SCRIPT = String.raw`# Seshat - Grasshopper definition for: __NAME__
+# Inputs : explode (0..1)  layout (flat CNC layout)  bake (add solids to Rhino on layers)  section (optional filter)
+# Outputs: breps, names, cut_curves, holes, info
+import Rhino
+import Rhino.Geometry as rg
+import scriptcontext as sc
+import System
+
+DESIGN = __DESIGN__
+PANELS = __PANELS__
+ROLE_COLORS = __COLORS__
+
+
+def _inp(name, default):
+    v = globals().get(name, None)
+    return default if v is None else v
+
+
+ex = float(_inp("explode", 0.0) or 0.0)
+show_layout = bool(_inp("layout", False))
+do_bake = bool(_inp("bake", False))
+only = _inp("section", None)
+only = str(only).strip() if only is not None else ""
+
+cx = max(p["b"][0] + p["b"][3] for p in PANELS) / 2.0
+cy = max(p["b"][1] + p["b"][4] for p in PANELS) / 2.0
+cz = max(p["b"][2] + p["b"][5] for p in PANELS) / 2.0
+
+breps, names, cut_curves, holes = [], [], [], []
+roles = []
+yoff = 0.0
+for p in PANELS:
+    if only and p["s"] != only:
+        continue
+    x, y, z, sx, sy, sz = p["b"]
+    dims = [sx, sy, sz]
+    ax = [i for i in range(3) if i != p["a"]]
+    w, h = dims[ax[0]], dims[ax[1]]
+    outline = p.get("o") or [[0, 0], [w, 0], [w, h], [0, h]]
+    org = [x + ((x + sx / 2.0) - cx) * ex, y + ((y + sy / 2.0) - cy) * ex, z + ((z + sz / 2.0) - cz) * ex]
+    pts = []
+    for u, v in outline + [outline[0]]:
+        c = [0.0, 0.0, 0.0]
+        c[ax[0]] = org[ax[0]] + u
+        c[ax[1]] = org[ax[1]] + v
+        c[p["a"]] = org[p["a"]]
+        pts.append(rg.Point3d(c[0], c[1], c[2]))
+    vec = [0.0, 0.0, 0.0]
+    vec[p["a"]] = dims[p["a"]]
+    srf = rg.Surface.CreateExtrusion(rg.PolylineCurve(pts), rg.Vector3d(vec[0], vec[1], vec[2]))
+    brep = srf.ToBrep()
+    capped = brep.CapPlanarHoles(0.01)
+    breps.append(capped if capped else brep)
+    names.append(p["n"])
+    roles.append(p["r"])
+    if show_layout:
+        ox = cx * 2.0 + 500.0
+        cut_curves.append(rg.PolylineCurve([rg.Point3d(ox + u, yoff + v, 0) for u, v in outline + [outline[0]]]))
+        for hx, hy, d in p["h"]:
+            holes.append(rg.Circle(rg.Point3d(ox + hx, yoff + hy, 0), d / 2.0).ToNurbsCurve())
+        yoff += h + 40.0
+
+key = "seshat_baked_" + DESIGN["id"]
+if do_bake and not sc.sticky.get(key, False):
+    rdoc = Rhino.RhinoDoc.ActiveDoc
+    root = rdoc.Layers.FindByFullPath("Seshat", -1)
+    if root < 0:
+        lay = Rhino.DocObjects.Layer()
+        lay.Name = "Seshat"
+        root = rdoc.Layers.Add(lay)
+    root_id = rdoc.Layers[root].Id
+
+    def layer_for(name, rgb):
+        idx = rdoc.Layers.FindByFullPath("Seshat::" + name, -1)
+        if idx < 0:
+            lay = Rhino.DocObjects.Layer()
+            lay.Name = name
+            lay.ParentLayerId = root_id
+            lay.Color = System.Drawing.Color.FromArgb(rgb[0], rgb[1], rgb[2])
+            idx = rdoc.Layers.Add(lay)
+        return idx
+
+    for brep, nm, role in zip(breps, names, roles):
+        attr = Rhino.DocObjects.ObjectAttributes()
+        attr.Name = nm
+        attr.LayerIndex = layer_for(role, ROLE_COLORS.get(role, [200, 162, 122]))
+        rdoc.Objects.AddBrep(brep, attr)
+    if show_layout:
+        cnc = layer_for("CNC_layout", [200, 40, 40])
+        for crv in cut_curves + holes:
+            attr = Rhino.DocObjects.ObjectAttributes()
+            attr.LayerIndex = cnc
+            rdoc.Objects.AddCurve(crv, attr)
+    rdoc.Views.Redraw()
+    sc.sticky[key] = True
+if not do_bake:
+    sc.sticky[key] = False
+
+info = "%s\n%d x %d x %d mm  |  %s\n%d parts shown (%d total)%s" % (
+    DESIGN["name"], DESIGN["w"], DESIGN["d"], DESIGN["h"], DESIGN["material"], len(breps), len(PANELS),
+    "\nBaked to Rhino layers Seshat::*  (turn Bake off, then on, to bake again)" if do_bake else "")
+`;
+const GH_HELP = "SESHAT - {name}\n1. The model previews in the Rhino viewport.\n2. Explode: pull parts apart (0 to 1).\n3. Flat CNC layout: lays every part flat beside the model with drill holes.\n4. Bake to Rhino: adds the solids to Rhino on layers Seshat::<part type>.\n5. section input: type a section name (e.g. carcass, bay1, ribs) to show only that.\nUnits: millimetres. Script: double-click the Python component to edit.";
+const ascii = (s) => String(s).replace(/[^\x20-\x7e]/g, '?');
+const xesc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const ghGuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16) }));
+function ghItem(name, kind, v, index) {
+  const [tn, tc] = GH_TYPES[kind], head = `<item name="${name}"${index != null ? ` index="${index}"` : ''} type_name="${tn}" type_code="${tc}"`;
+  if (kind === 'bool') return `${head}>${v ? 'true' : 'false'}</item>`;
+  if (kind === 'point' || kind === 'pointf') return `${head}><X>${v[0]}</X><Y>${v[1]}</Y></item>`;
+  if (kind === 'size') return `${head}><W>${v[0]}</W><H>${v[1]}</H></item>`;
+  if (kind === 'rectf') return `${head}><X>${v[0]}</X><Y>${v[1]}</Y><W>${v[2]}</W><H>${v[3]}</H></item>`;
+  if (kind === 'color') return `${head}><ARGB>${v.join(';')}</ARGB></item>`;
+  if (kind === 'version') return `${head}><Major>${v[0]}</Major><Minor>${v[1]}</Minor><Revision>${v[2]}</Revision></item>`;
+  if (kind === 'string' && v === '') return `${head} />`;
+  return `${head}>${xesc(v)}</item>`;
+}
+function ghChunk(name, items = [], chunks = [], index) {
+  return `<chunk name="${name}"${index != null ? ` index="${index}"` : ''}>${items.length ? `<items count="${items.length}">${items.join('')}</items>` : ''}${chunks.length ? `<chunks count="${chunks.length}">${chunks.join('')}</chunks>` : ''}</chunk>`;
+}
+const ghAttrs = (x, y, w, h) => ghChunk('Attributes', [ghItem('Bounds', 'rectf', [x, y, w, h]), ghItem('Pivot', 'pointf', [x, y])]);
+const ghObj = (guid, name, container, index, lib) => ghChunk('Object', [ghItem('GUID', 'guid', guid), ...(lib ? [ghItem('Lib', 'guid', GH.ZERO)] : []), ghItem('Name', 'string', name)], [container], index);
+function ghToggle(index, inst, nick, x, y) {
+  return ghObj(GH.TOGGLE, 'Boolean Toggle', ghChunk('Container', [ghItem('Description', 'string', 'Boolean (true/false) toggle'), ghItem('InstanceGuid', 'guid', inst), ghItem('Name', 'string', 'Boolean Toggle'), ghItem('NickName', 'string', nick), ghItem('Optional', 'bool', false), ghItem('SourceCount', 'int', 0), ghItem('ToggleValue', 'bool', false)], [ghChunk('Attributes', [ghItem('Bounds', 'rectf', [x, y, 150, 22])])]), index);
+}
+function ghSlider(index, inst, nick, x, y) {
+  return ghObj(GH.SLIDER, 'Number Slider', ghChunk('Container', [ghItem('Description', 'string', 'Numeric slider for single values'), ghItem('InstanceGuid', 'guid', inst), ghItem('Name', 'string', 'Number Slider'), ghItem('NickName', 'string', nick), ghItem('Optional', 'bool', false), ghItem('SourceCount', 'int', 0)],
+    [ghAttrs(x, y, 200, 20), ghChunk('Slider', [ghItem('Digits', 'int', 2), ghItem('GripDisplay', 'int', 1), ghItem('Interval', 'int', 0), ghItem('Max', 'double', 1), ghItem('Min', 'double', 0), ghItem('SnapCount', 'int', 0), ghItem('Value', 'double', 0)])]), index);
+}
+function ghPanel(index, inst, text, x, y, w, h, source, colour) {
+  const items = [ghItem('Description', 'string', 'A panel for custom notes and text values'), ghItem('InstanceGuid', 'guid', inst), ghItem('Name', 'string', 'Panel'), ghItem('NickName', 'string', ''), ghItem('Optional', 'bool', false), ghItem('ScrollRatio', 'double', 0),
+    ...(source ? [ghItem('Source', 'guid', source, 0), ghItem('SourceCount', 'int', 1)] : [ghItem('SourceCount', 'int', 0)]), ghItem('UserText', 'string', text)];
+  const attrs = ghChunk('Attributes', [ghItem('Bounds', 'rectf', [x, y, w, h]), ghItem('MarginLeft', 'int', 0), ghItem('MarginRight', 'int', 0), ghItem('MarginTop', 'int', 0), ghItem('Pivot', 'pointf', [x, y])]);
+  const props = ghChunk('PanelProperties', [ghItem('Colour', 'color', colour), ghItem('DrawIndices', 'bool', !!source), ghItem('DrawPaths', 'bool', !!source), ghItem('Multiline', 'bool', true), ghItem('SpecialCodes', 'bool', false), ghItem('Stream', 'bool', false), ghItem('Wrap', 'bool', true)],
+    [ghChunk('Font', [ghItem('Family', 'string', 'Courier New'), ghItem('Size', 'single', 8)])]);
+  return ghObj(GH.PANEL, 'Panel', ghChunk('Container', items, [attrs, props]), index);
+}
+function ghPython(index, inst, code, ins, outs, x, y) {
+  const h = Math.max(ins.length, outs.length) * 20 + 4;
+  const inC = ins.map(([nm, desc, hint, src], i) => ghChunk('InputParam', [ghItem('AllowTreeAccess', 'bool', true), ghItem('Description', 'string', desc), ghItem('InstanceGuid', 'guid', ghGuid()), ghItem('Name', 'string', nm), ghItem('NickName', 'string', nm), ghItem('Optional', 'bool', true), ghItem('ScriptParamAccess', 'int', 0), ghItem('ShowTypeHints', 'bool', true),
+    ...(src ? [ghItem('Source', 'guid', src, 0), ghItem('SourceCount', 'int', 1)] : [ghItem('SourceCount', 'int', 0)]), ghItem('TypeHintID', 'guid', hint)], [ghAttrs(x + 2, y + 2 + 20 * i, 60, 20)], i));
+  const outC = outs.map(([nm, desc, g], i) => ghChunk('OutputParam', [ghItem('Description', 'string', desc), ghItem('InstanceGuid', 'guid', g), ghItem('Name', 'string', nm), ghItem('NickName', 'string', nm), ghItem('Optional', 'bool', false), ghItem('SourceCount', 'int', 0)], [ghAttrs(x + 112, y + 2 + 20 * i, 70, 20)], i));
+  const pdata = [ghItem('InputCount', 'int', ins.length), ...ins.map((_, i) => ghItem('InputId', 'guid', GH.IN, i)), ghItem('OutputCount', 'int', outs.length), ...outs.map((_, i) => ghItem('OutputId', 'guid', GH.OUT, i))];
+  return ghObj(GH.PY, 'GhPython Script', ghChunk('Container', [ghItem('CodeInput', 'string', code), ghItem('Description', 'string', 'GhPython provides a Python script component'), ghItem('EditorLocation', 'point', [200, 200]), ghItem('EditorSize', 'size', [700, 700]), ghItem('HideInput', 'bool', true), ghItem('HideOutput', 'bool', true), ghItem('InputIsPath', 'bool', false), ghItem('InstanceGuid', 'guid', inst), ghItem('IsAdvancedMode', 'bool', false), ghItem('MarshalOutGuids', 'bool', true), ghItem('Name', 'string', 'GhPython Script'), ghItem('NickName', 'string', 'Seshat')],
+    [ghAttrs(x, y, 184, h), ghChunk('ParameterData', pdata, [...inC, ...outC])]), index, true);
+}
+function toGHX(spec, panels, designId, filename) {
+  const data = panels.map((p) => { const o = { n: ascii(p.name), r: p.role, s: p.section, b: [p.x, p.y, p.z, p.sx, p.sy, p.sz], a: p.axis, h: p.holes.map((h) => [h.x, h.y, h.diameter]) }; if (p.outline) o.o = p.outline.map(([u, v]) => [r2(u), r2(v)]); return o });
+  const colors = {}; for (const p of panels) if (!colors[p.role]) colors[p.role] = rgb(p.color);
+  const design = { id: ascii(designId), name: ascii(spec.name), w: Math.trunc(spec.width), d: Math.trunc(spec.depth), h: Math.trunc(spec.height), material: ascii(spec.material) };
+  const code = GH_SCRIPT.replace('__NAME__', ascii(spec.name)).replace('__DESIGN__', JSON.stringify(design)).replace('__PANELS__', JSON.stringify(data)).replace('__COLORS__', JSON.stringify(colors));
+  const [gEx, gLay, gBake, gPy, gInfo, gSum, gHelp] = Array.from({ length: 7 }, ghGuid);
+  const outs = [['breps', 'Solids of every part (preview + bake)', ghGuid()], ['names', 'Part names', ghGuid()], ['cut_curves', 'Flat CNC cut outlines (when layout is on)', ghGuid()], ['holes', 'Drill holes (when layout is on)', ghGuid()], ['info', 'Summary', gInfo]];
+  const ins = [['explode', 'Explode factor 0..1', GH.NONE, gEx], ['layout', 'Show flat CNC layout', GH.BOOL, gLay], ['bake', 'Bake solids into Rhino on layers', GH.BOOL, gBake], ['section', 'Optional section filter', GH.STR, null]];
+  const objects = [ghPanel(0, gHelp, GH_HELP.replace('{name}', ascii(spec.name)), 40, -170, 420, 150, null, [255, 251, 230, 214]), ghSlider(1, gEx, 'Explode', 40, 60), ghToggle(2, gLay, 'Flat CNC layout', 40, 100), ghToggle(3, gBake, 'Bake to Rhino', 40, 140), ghPython(4, gPy, code, ins, outs, 300, 60), ghPanel(5, gSum, '', 540, 60, 300, 90, gInfo, [255, 255, 250, 90])];
+  const ticks = (BigInt(Date.now()) + 62135596800000n) * 10000n;
+  const def = ghChunk('Definition', [ghItem('plugin_version', 'version', [1, 0, 7])], [
+    ghChunk('DocumentHeader', [ghItem('DocumentID', 'guid', ghGuid()), ghItem('Preview', 'string', 'Shaded'), ghItem('PreviewMeshType', 'int', 1), ghItem('PreviewNormal', 'color', [100, 150, 0, 0]), ghItem('PreviewSelected', 'color', [100, 0, 150, 0])]),
+    ghChunk('DefinitionProperties', [ghItem('Date', 'date', ticks.toString()), ghItem('Description', 'string', ascii(`Seshat design: ${spec.name}`)), ghItem('Name', 'string', filename)], [ghChunk('Revisions', [ghItem('RevisionCount', 'int', 0)]), ghChunk('Projection', [ghItem('Target', 'point', [-20, 200]), ghItem('Zoom', 'single', 1)]), ghChunk('Views', [ghItem('ViewCount', 'int', 0)])]),
+    ghChunk('RcpLayout', [ghItem('GroupCount', 'int', 0)]),
+    ghChunk('GHALibraries', [ghItem('Count', 'int', 1)], [ghChunk('Library', [ghItem('AssemblyFullName', 'string', 'GhPython, Version=7.7.21160.5001, Culture=neutral, PublicKeyToken=null'), ghItem('AssemblyVersion', 'string', '7.7.21160.5001'), ghItem('Author', 'string', ''), ghItem('Id', 'guid', GH.ZERO), ghItem('Name', 'string', ''), ghItem('Version', 'string', '')], [], 0)]),
+    ghChunk('DefinitionObjects', [ghItem('ObjectCount', 'int', objects.length)], objects)]);
+  return `<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n<Archive name="Root">\n  <!--Grasshopper archive-->\n  <!--Grasshopper and GH_IO.dll are copyrighted by Robert McNeel & Associates-->\n  <!--Archive generated by GH_IO.dll file utility library {0.2.0002}-->\n  <items count="1">${ghItem('ArchiveVersion', 'version', [0, 2, 2])}</items><chunks count="1">${def}</chunks>\n</Archive>\n`;
+}
+
 // =====================================================================  design model
 function compute(design) { const panels = buildPanels(design.spec), n = nest(panels); return { panels, nest: n, area: panels.reduce((a, p) => a + p.cutSize[0] * p.cutSize[1], 0) / 1e6 } }
 function files(design, plan) {
   const s = design.spec, c = design._c || (design._c = compute(design)), base = safe(s.name), out = { rhino: [], sketchup: [], '3dsmax': [], cnc: [] };
   const add = (b, path, data, label) => out[b].push({ path, name: path.split('/').pop(), data, label, size: new Blob([data]).size });
   const { obj, mtl } = toOBJ(s, c.panels);
-  if (plan.formats.includes('rhino')) { add('rhino', `rhino/${base}_grasshopper.py`, toGH(s, c.panels), 'Grasshopper component'); add('rhino', `rhino/${base}.obj`, obj, 'Mesh for Rhino (File > Open)'); add('rhino', `rhino/${base}.mtl`, mtl, 'Materials') }
+  if (plan.formats.includes('rhino')) { add('rhino', `rhino/${base}.ghx`, toGHX(s, c.panels, design.id || 'design', `${base}.ghx`), 'Grasshopper definition: File > Open in Grasshopper'); add('rhino', `rhino/${base}_grasshopper.py`, toGH(s, c.panels), 'Script only (paste into GhPython)'); add('rhino', `rhino/${base}.obj`, obj, 'Mesh for Rhino (File > Open)'); add('rhino', `rhino/${base}.mtl`, mtl, 'Materials') }
   if (plan.formats.includes('sketchup')) { add('sketchup', `sketchup/${base}.dae`, toDAE(s, c.panels), 'SketchUp / Collada model'); add('sketchup', `sketchup/${base}_sketchup.rb`, toRB(s, c.panels), 'SketchUp builder script') }
   if (plan.formats.includes('3dsmax')) { add('3dsmax', `3dsmax/${base}_3dsmax.ms`, toMS(s, c.panels), '3ds Max builder script'); add('3dsmax', `3dsmax/${base}.obj`, obj, 'OBJ mesh'); add('3dsmax', `3dsmax/${base}.mtl`, mtl, 'OBJ materials') }
   if (plan.cnc) {
@@ -945,7 +1113,7 @@ function viewHome() {
     <h1>From a photo to a cut-ready sheet in minutes.</h1>
     <p class="lead">Upload a reference photo, describe the piece, and Seshat builds a parametric model: Rhino + Grasshopper, SketchUp and 3ds Max files plus a 2D DXF plan for every part, ready for your CNC router.</p>
     <div class="row"><a class="btn lg" href="#studio">Start designing, free</a><a class="btn ghost lg" href="#library">Browse the library</a></div>
-    <ul class="ticks"><li>Claude reads your photo</li><li>Trace it to match</li><li>Grasshopper</li><li>SketchUp</li><li>3ds Max</li><li>DXF per part</li><li>Nested sheets</li></ul>
+    <ul class="ticks"><li>Claude reads your photo</li><li>Trace it to match</li><li>Ready-to-run Grasshopper</li><li>SketchUp</li><li>3ds Max</li><li>DXF per part</li><li>Nested sheets</li></ul>
   </div><div class="hero-art">${thumbSVG(wave._c.panels)}<div class="sheet-tag">${sheetSVG(wave._c.nest.placed, 0)}</div></div></section>
   <section class="section"><h2>How it works</h2><div class="steps">
     ${[['01', 'Upload a reference', 'A showroom photo, a sketch, a Pinterest find. A side view works best for curved pieces.'], ['02', 'Describe the brief', '"Walnut sideboard, 1800 wide, three drawers, slim legs." Sizes you give are kept exactly.'], ['03', 'Match your photo', 'Claude traces the shape; you drag the curve onto your photo so the result follows your reference.'], ['04', 'Download and cut', 'CAD files for your program, a DXF per part with drilling, nested sheets and a cut list.']].map(([n, t, d]) => `<div class="card"><b>${n}</b><h3>${t}</h3><p>${d}</p></div>`).join('')}
@@ -975,7 +1143,7 @@ function viewStudio(params) {
         <label>Material<input id="h_material" placeholder="e.g. Birch plywood"></label></div></details>
     </div>
     <div class="card"><h3>3 · Output</h3>
-      ${[['rhino', 'Rhino + Grasshopper', 'GhPython component · OBJ'], ['sketchup', 'SketchUp', '.dae model · .rb builder'], ['3dsmax', '3ds Max', '.ms MAXScript · .obj']].map(([k, l, f]) => `<label class="fmt ${p.formats.includes(k) ? '' : 'locked'}" data-f="${k}"><input type="checkbox" ${p.formats.includes(k) ? '' : 'disabled'} ${st.formats.includes(k) ? 'checked' : ''}><div><strong>${l}</strong><span class="muted small">${f}</span></div>${p.formats.includes(k) ? '' : '<a class="lock" href="#pricing">Pro</a>'}</label>`).join('')}
+      ${[['rhino', 'Rhino + Grasshopper', 'ready-to-run .ghx · OBJ'], ['sketchup', 'SketchUp', '.dae model · .rb builder'], ['3dsmax', '3ds Max', '.ms MAXScript · .obj']].map(([k, l, f]) => `<label class="fmt ${p.formats.includes(k) ? '' : 'locked'}" data-f="${k}"><input type="checkbox" ${p.formats.includes(k) ? '' : 'disabled'} ${st.formats.includes(k) ? 'checked' : ''}><div><strong>${l}</strong><span class="muted small">${f}</span></div>${p.formats.includes(k) ? '' : '<a class="lock" href="#pricing">Pro</a>'}</label>`).join('')}
       <div class="fmt on"><input type="checkbox" checked disabled><div><strong>CNC 2D plans</strong><span class="muted small">DXF per part · nested sheets · drawings · cut list${p.cnc ? '' : ' (download on Pro)'}</span></div></div>
       <div id="sErr"></div><button class="btn full lg" id="go">Generate design</button><div id="prog" class="progress small muted" style="margin-top:10px" hidden></div>
     </div>
@@ -1101,7 +1269,7 @@ function viewDesign(id, tab0) {
   };
   const drawDownloads = (el) => {
     if (!own) { el.innerHTML = `<div class="card"><p>Templates can be downloaded once you remix them into your own studio. Remixing without changes doesn't call the AI.</p><a class="btn" href="#studio-${d.id}">Remix to download</a></div>`; return }
-    const fs = files(d, p), groups = [['rhino', 'Rhino + Grasshopper', 'Paste the .py into a GhPython / Python 3 component to build solids in Rhino 7/8 (with explode and flat-layout outputs), or File > Open the .obj.'], ['sketchup', 'SketchUp', 'File > Import the .dae, or run the .rb in the Ruby Console to build named groups, then Save As .skp.'], ['3dsmax', '3ds Max', 'Scripting > Run Script on the .ms (named parts in mm, then Save As .max), or import the .obj.'], ['cnc', 'CNC 2D plans', 'One DXF per part (layers CUT_OUTSIDE, DRILL_*, POCKET_HINGE), nested 2440×1220 sheets, front/side/top drawings and the cut list.']];
+    const fs = files(d, p), groups = [['rhino', 'Rhino + Grasshopper', 'In Grasshopper, File > Open the .ghx: the model runs straight away, with an Explode slider and Flat CNC layout and Bake to Rhino toggles (Bake puts the solids on Rhino layers). The .obj also opens directly in Rhino.'], ['sketchup', 'SketchUp', 'File > Import the .dae, or run the .rb in the Ruby Console to build named groups, then Save As .skp.'], ['3dsmax', '3ds Max', 'Scripting > Run Script on the .ms (named parts in mm, then Save As .max), or import the .obj.'], ['cnc', 'CNC 2D plans', 'One DXF per part (layers CUT_OUTSIDE, DRILL_*, POCKET_HINGE), nested 2440×1220 sheets, front/side/top drawings and the cut list.']];
     const unlocked = groups.filter(([k]) => fs[k].length), all = unlocked.flatMap(([k]) => fs[k]);
     const locked = (k) => (k === 'cnc' ? !p.cnc : !p.formats.includes(k));
     el.innerHTML = `<div class="card dl-all"><div><h3 style="margin:0 0 4px">Download everything</h3><p class="muted small" style="margin:0">${unlocked.map((g) => g[1]).join(' · ')}: ${all.length} files in one .zip</p></div><button class="btn lg" id="dlAll">⬇ Download all (.zip)</button></div>` +
@@ -1268,6 +1436,6 @@ function route() {
 addEventListener('hashchange', route);
 route();
 store.init().then(() => { route(); $('#engineNote').textContent = { account: 'Designs saved to your claude.ai account', browser: 'Designs saved in this browser', memory: 'Designs kept until you close this page' }[store.mode] });
-window.__seshat = { buildPanels, defaultSpec, normalizeSpec, files, heuristicSpec, compute, PLANS, store, TEMPLATES };
+window.__seshat = { toGHX, buildPanels, defaultSpec, normalizeSpec, files, heuristicSpec, compute, PLANS, store, TEMPLATES };
 }
 </script>

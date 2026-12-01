@@ -53,7 +53,7 @@ async function saveFrom(apiPath, filename) {
 }
 
 export const FORMAT_INFO = {
-  rhino: { label: 'Rhino + Grasshopper', files: '.3dm · GhPython component', short: 'Rhino' },
+  rhino: { label: 'Rhino + Grasshopper', files: '.3dm · ready-to-run .ghx', short: 'Rhino' },
   sketchup: { label: 'SketchUp', files: '.rb builder · .dae', short: 'SketchUp' },
   '3dsmax': { label: '3ds Max', files: '.ms MAXScript · .obj', short: '3ds Max' },
 }

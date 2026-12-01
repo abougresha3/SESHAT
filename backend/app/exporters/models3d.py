@@ -10,6 +10,7 @@ import rhino3dm
 
 from ..geometry import Panel
 from ..spec import FurnitureSpec
+from .ghx import ghx_definition
 
 
 def _rgb(hexcol: str):
@@ -61,7 +62,9 @@ def export_rhino(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> Lis
     gh = out_dir / "rhino" / f"{_safe(spec.name)}_grasshopper.py"
     gh.write_text(GH_TEMPLATE.replace("__PANELS__", json.dumps([_mini(p) for p in panels], indent=1))
                   .replace("__NAME__", spec.name))
-    return [p3dm, gh]
+    ghx = out_dir / "rhino" / f"{_safe(spec.name)}.ghx"
+    ghx.write_text(ghx_definition(spec, panels, out_dir.name, ghx.name), encoding="utf-8")
+    return [p3dm, ghx, gh]
 
 
 def _rhino_add_part(model, p: Panel, attr) -> None:
