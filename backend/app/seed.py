@@ -1,5 +1,5 @@
 """Seed the public library with ready-to-remix parametric templates."""
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import Design
@@ -7,6 +7,12 @@ from .pipeline import build
 from .spec import Column, FurnitureType, default_spec
 
 TEMPLATES = [
+    (FurnitureType.lounge_chair, dict(name="Wave Lounge Chair", style="sculptural, parametric ribs, organic",
+                                      color="#dcc39a", material="Birch plywood", band_width=90, rib_gap=24),
+     "Sculptural armless lounge chair of parallel plywood ribs forming a continuous S-curve wave"),
+    (FurnitureType.bench, dict(name="Arc Ribbed Bench", style="parametric, slatted arch", color="#d6b88a",
+                               construction="ribbed", band_width=70, rib_gap=30, width=1300, depth=400, height=450),
+     "Slatted bench of arched plywood ribs joined by threaded rods"),
     (FurnitureType.sideboard, dict(name="Oslo Sideboard", style="scandinavian, slim legs", color="#c8a27a",
                                    material="Oak veneered plywood"),
      "Scandinavian oak sideboard, doors either side and a 3-drawer centre stack on slim legs"),
@@ -44,9 +50,10 @@ TEMPLATES = [
 
 
 def seed_library(db: Session) -> None:
-    if db.scalar(select(func.count()).select_from(Design).where(Design.is_template.is_(True))):
-        return
+    existing = set(db.scalars(select(Design.name).where(Design.is_template.is_(True))).all())
     for ftype, overrides, prompt in TEMPLATES:
+        if overrides["name"] in existing:
+            continue
         spec = default_spec(ftype, **overrides)
         d = Design(user_id=None, name=spec.name, category=ftype.value, prompt=prompt, engine="template",
                    spec=spec.model_dump(mode="json"), panels=[], formats=["rhino", "sketchup", "3dsmax"],

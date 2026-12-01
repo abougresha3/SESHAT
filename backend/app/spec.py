@@ -26,6 +26,7 @@ class FurnitureType(str, Enum):
     bench = "bench"
     bed = "bed"
     chair = "chair"
+    lounge_chair = "lounge_chair"
 
 
 CASE_TYPES = {
@@ -49,6 +50,13 @@ class Column(BaseModel):
     width_ratio: float = Field(gt=0, le=10, description="Relative width of this bay versus the other bays.")
 
 
+class ProfilePoint(BaseModel):
+    """A point on the side-silhouette centre line, normalised to the bounding box."""
+
+    y: float = Field(ge=0, le=1, description="0 = front edge, 1 = back edge of the piece (side view).")
+    z: float = Field(ge=0, le=1, description="0 = floor, 1 = top of the piece.")
+
+
 class FurnitureSpec(BaseModel):
     name: str = Field(description="Short product-style name, e.g. 'Oslo Oak Sideboard'.")
     furniture_type: FurnitureType
@@ -69,6 +77,37 @@ class FurnitureSpec(BaseModel):
         description="Vertical bays for case furniture (cabinets, shelves, wardrobes). Use one bay for tables/beds/chairs."
     )
     color: str = Field(description="Dominant finish colour as a hex string, e.g. '#c8a27a'.")
+    construction: Literal["panel", "ribbed"] = Field(
+        default="panel",
+        description="'panel' = flat boxes/slabs. 'ribbed' = many identical plywood ribs cut to a curved side "
+                    "profile, stacked across the width with gaps (sculptural, wavy, slatted, bentwood look).")
+    profile: List[ProfilePoint] = Field(
+        default_factory=list,
+        description="Ribbed only: 6-24 points tracing the CENTRE LINE of the side silhouette in order along the "
+                    "curve (e.g. floor runner -> front curl -> seat -> backrest). Empty uses a preset.")
+    band_width: float = Field(default=80, ge=30, le=300,
+                              description="Ribbed only: depth of the curved band of each rib in mm (60-120 typical).")
+    rib_gap: float = Field(default=25, ge=3, le=300,
+                           description="Ribbed only: air gap between neighbouring ribs in mm.")
+
+
+# Normalised side-profile centre lines for ribbed pieces (y: front->back, z: floor->top)
+PRESET_PROFILES = {
+    "lounge": [(0.97, 0.04), (0.55, 0.04), (0.16, 0.05), (0.03, 0.14), (0.04, 0.30), (0.14, 0.40),
+               (0.32, 0.36), (0.50, 0.27), (0.64, 0.30), (0.76, 0.48), (0.84, 0.70), (0.86, 0.88),
+               (0.79, 0.97), (0.70, 0.95)],
+    "chair": [(0.95, 0.03), (0.40, 0.03), (0.10, 0.06), (0.04, 0.30), (0.08, 0.52), (0.40, 0.55),
+              (0.72, 0.53), (0.82, 0.72), (0.90, 0.97)],
+    "arch": [(0.04, 0.03), (0.02, 0.40), (0.10, 0.93), (0.30, 0.97), (0.70, 0.97), (0.90, 0.93),
+             (0.98, 0.40), (0.96, 0.03)],
+    "wave_shelf": [(0.5, 0.02), (0.15, 0.20), (0.85, 0.40), (0.15, 0.60), (0.85, 0.80), (0.5, 0.98)],
+}
+
+
+def preset_for(ftype: "FurnitureType") -> list:
+    key = {FurnitureType.lounge_chair: "lounge", FurnitureType.chair: "chair",
+           FurnitureType.bookshelf: "wave_shelf"}.get(ftype, "arch")
+    return [ProfilePoint(y=y, z=z) for y, z in PRESET_PROFILES[key]]
 
 
 DEFAULT_SPECS = {
@@ -102,6 +141,9 @@ DEFAULT_SPECS = {
                             columns=[dict(front="open", shelves=0, drawers=0, width_ratio=1)]),
     FurnitureType.chair: dict(width=460, depth=520, height=800, base="slab", base_height=450, top_overhang=0,
                               columns=[dict(front="open", shelves=0, drawers=0, width_ratio=1)]),
+    FurnitureType.lounge_chair: dict(width=640, depth=900, height=820, base="none", base_height=0, top_overhang=0,
+                                     construction="ribbed", band_width=90, rib_gap=24,
+                                     columns=[dict(front="open", shelves=0, drawers=0, width_ratio=1)]),
 }
 
 

@@ -12,7 +12,21 @@ import os
 import re
 from typing import Optional
 
-from .spec import FurnitureSpec, FurnitureType, default_spec
+from typing import List, Literal
+
+from pydantic import Field
+
+from .spec import FurnitureSpec, FurnitureType, ProfilePoint, default_spec
+
+
+class AISpec(FurnitureSpec):
+    """Same as FurnitureSpec, but the model must decide every construction field explicitly."""
+
+    construction: Literal["panel", "ribbed"] = Field(
+        description=FurnitureSpec.model_fields["construction"].description)
+    profile: List[ProfilePoint] = Field(description=FurnitureSpec.model_fields["profile"].description)
+    band_width: float = Field(description=FurnitureSpec.model_fields["band_width"].description)
+    rib_gap: float = Field(description=FurnitureSpec.model_fields["rib_gap"].description)
 
 log = logging.getLogger("seshat.ai")
 
@@ -33,7 +47,23 @@ Rules:
   Tables, desks, benches, beds and chairs use exactly one column.
 - thickness is usually 18 (or 25 for heavy tops); back_thickness usually 6.
 - color is the dominant finish seen in the photo (or requested), as #rrggbb.
-- name should read like a product name."""
+- name should read like a product name.
+
+Construction - choose the one that can actually reproduce the reference:
+- construction="panel": boxy pieces made of flat rectangular boards (cabinets, shelving, beds,
+  most tables and desks). Set profile to [] for panel pieces.
+- construction="ribbed": anything sculptural, curved, wavy, slatted, "parametric", bentwood-looking or
+  organic - e.g. a wave lounge chair, a curved bench, a slatted stool. The piece is built from many
+  identical plywood ribs, each cut to the same curved side silhouette, stacked across the width with
+  air gaps and joined by threaded rods. For ribbed pieces you MUST trace the side silhouette:
+  * look at the piece from the side (front of the piece on the left, y=0; back on the right, y=1;
+    floor z=0; top z=1) and give 8-20 `profile` points along the CENTRE LINE of the curved band, in
+    order from one end of the band to the other (e.g. back floor runner -> front curl -> seat dip ->
+    backrest -> top curl). Points must follow the curve smoothly; never zig-zag back on themselves.
+  * band_width = the depth of the curved band of each rib in mm (a 3.5 inch slat = ~90 mm).
+  * rib_gap = the air gap between ribs in mm (estimate from the photo; 15-40 typical).
+  * thickness = rib sheet thickness (usually 18). width = total width across all ribs.
+  * use furniture_type "lounge_chair" for reclined/lounge seating."""
 
 
 def _has_credentials() -> bool:
@@ -76,14 +106,18 @@ def _claude_spec(prompt, image_bytes, image_mime, hints) -> FurnitureSpec:
         betas=["server-side-fallback-2026-07-01"],
         fallbacks="default",
         messages=[{"role": "user", "content": content}],
-        output_format=FurnitureSpec,
+        output_format=AISpec,
     )
     if response.stop_reason == "refusal":
         raise RuntimeError("model declined the request")
-    spec = response.parsed_output
-    if spec is None:
+    parsed = response.parsed_output
+    if parsed is None:
         raise RuntimeError(f"no structured output (stop_reason={response.stop_reason})")
-    return _apply_hints(spec, hints)
+    data = parsed.model_dump()
+    data["band_width"] = min(max(data["band_width"], 30), 300)
+    data["rib_gap"] = min(max(data["rib_gap"], 3), 300)
+    data["profile"] = [{"y": min(max(p["y"], 0), 1), "z": min(max(p["z"], 0), 1)} for p in data["profile"]][:24]
+    return _apply_hints(FurnitureSpec(**data), hints)
 
 
 def _apply_hints(spec: FurnitureSpec, hints: dict) -> FurnitureSpec:
@@ -108,12 +142,13 @@ KEYWORDS = [
     (FurnitureType.table, ["dining", "table"]),
     (FurnitureType.bench, ["bench"]),
     (FurnitureType.bed, ["bed"]),
+    (FurnitureType.lounge_chair, ["lounge", "recliner", "chaise", "armchair", "easy chair"]),
     (FurnitureType.chair, ["chair", "stool"]),
     (FurnitureType.cabinet, ["cabinet", "cupboard", "storage"]),
 ]
 COLORS = {"oak": "#c8a27a", "walnut": "#6b4a2f", "white": "#f2efe9", "black": "#2b2b2b", "birch": "#e3cfa8",
           "ash": "#d9c7a5", "green": "#5d7a5b", "blue": "#4a6a8a", "grey": "#9a9a96", "gray": "#9a9a96",
-          "pine": "#e0c08f", "cherry": "#9b4a2e"}
+          "pine": "#e0c08f", "cherry": "#9b4a2e", "maple": "#e6cfa3", "light": "#dcc39a", "natural": "#d6b88a"}
 
 
 def heuristic_spec(prompt: str, hints: Optional[dict] = None) -> FurnitureSpec:
@@ -135,6 +170,16 @@ def heuristic_spec(prompt: str, hints: Optional[dict] = None) -> FurnitureSpec:
             overrides["color"] = col
             overrides["material"] = f"{word.title()} veneered plywood" if word in ("oak", "walnut", "ash", "cherry") else "Birch plywood"
             break
+    ribbed_words = ("slat", "rib", "wave", "s-curve", "curve", "curved", "sculptural", "fluid", "bentwood",
+                    "organic", "parametric", "flowing", "undulat")
+    if any(w in text for w in ribbed_words) and ftype.value in ("chair", "lounge_chair", "bench", "coffee_table",
+                                                                 "table", "bookshelf"):
+        overrides["construction"] = "ribbed"
+        mm = re.search(r"(\d+(?:\.\d+)?)\s*(?:-|\s)?(inch|in\b|\"|mm|cm)\s*(?:-|\s)?wide", text)
+        if mm:
+            val, unit = float(mm.group(1)), mm.group(2)
+            overrides["band_width"] = round(max(30.0, min(300.0, val * (25.4 if unit in ("inch", "in", '"') else
+                                                                   10 if unit == "cm" else 1))))
     spec = default_spec(ftype, **overrides)
     data = spec.model_dump()
     nd = re.search(r"(\d)\s*drawers?", text)
@@ -161,7 +206,8 @@ def heuristic_spec(prompt: str, hints: Optional[dict] = None) -> FurnitureSpec:
     if "plinth" in text:
         data["base"], data["base_height"] = "plinth", 80
     words = [w for w in re.findall(r"[a-z\-]+", text) if w in ("modern", "minimal", "scandinavian", "japandi",
-                                                              "industrial", "mid-century", "rustic", "classic")]
+                                                              "industrial", "mid-century", "rustic", "classic",
+                                                              "sculptural", "organic", "parametric")]
     if words:
         data["style"] = ", ".join(dict.fromkeys(words))
         data["name"] = f"{words[0].title()} {ftype.value.replace('_', ' ').title()}"

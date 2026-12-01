@@ -9,6 +9,10 @@ AI platform that turns a **reference photo + prompt** into a parametric, CNC-rea
 | 3ds Max | `.ms` MAXScript builder (named boxes, physical materials, mm units → *Save As* `.max`) and `.obj/.mtl` |
 | CNC (all designs) | one **DXF per part** (CUT_OUTSIDE / DRILL_CONFIRMAT / DRILL_SHELF_PIN / POCKET_HINGE / LABEL layers), **nested sheet DXFs** (2440×1220), front/side/top drawings DXF, `cut_list.csv` |
 
+Two construction modes, chosen by the AI from the photo and brief:
+- **Flat panels**: cabinets, sideboards, shelving, wardrobes, tables, desks, beds, with confirmat, shelf-pin and hinge-cup drilling.
+- **Curved ribs**: sculptural, wavy or slatted pieces (e.g. a wave lounge chair). The AI traces the side silhouette; Seshat cuts identical plywood ribs to that curve, spaces them across the width, and drills them for M8 threaded rods + spacer tubes (listed in the cut list).
+
 Plus: public **library** of remixable templates, accounts, **monthly subscriptions** (Starter free / Pro $29 / Studio $79) with quotas and format gating, parametric re-editing, 3D viewer with exploded view.
 
 ## Architecture

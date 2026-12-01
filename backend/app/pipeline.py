@@ -43,7 +43,8 @@ def sheet_previews(panels_json: list) -> List[str]:
 def _panel_from_dict(d: dict) -> Panel:
     from .geometry import Hole
     return Panel(d["name"], d["role"], d["x"], d["y"], d["z"], d["sx"], d["sy"], d["sz"], d["axis"],
-                 d.get("section", "main"), [Hole(**h) for h in d.get("holes", [])], d.get("finish", "#c8a27a"))
+                 d.get("section", "main"), [Hole(**h) for h in d.get("holes", [])], d.get("finish", "#c8a27a"),
+                 d.get("outline"))
 
 
 def zip_bundle(design_id: int, what: str) -> bytes:
@@ -72,7 +73,19 @@ def thumbnail_svg(panels: List[Panel], size: int = 360) -> str:
         return x + k * y * c, -(z + k * y * s)
 
     polys = []
-    for p in sorted(panels, key=lambda p: (-(p.y + p.sy), p.z, p.x)):
+    for p in sorted([q for q in panels if q.outline], key=lambda q: q.x):
+        # curved parts: draw the hidden face darker, then the visible face; ribs stack left to right
+        a, b = p.cut_axes()
+        for w, shade in ((0.0, 0.62), (p.thickness, 0.98)):
+            pts = []
+            for u, v in p.outline2d():
+                wp = [p.x, p.y, p.z]
+                wp[a] += u
+                wp[b] += v
+                wp[p.axis] += w
+                pts.append(proj(*wp))
+            polys.append((pts, _shade(p.color, shade)))
+    for p in sorted([q for q in panels if not q.outline], key=lambda p: (-(p.y + p.sy), p.z, p.x)):
         x0, y0, z0 = p.x, p.y, p.z
         x1, y1, z1 = p.x + p.sx, p.y + p.sy, p.z + p.sz
         faces = [

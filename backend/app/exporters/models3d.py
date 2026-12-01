@@ -21,16 +21,6 @@ def _safe(name: str) -> str:
     return "".join(c if c.isalnum() else "_" for c in name)
 
 
-def _box_corners(p: Panel):
-    x0, y0, z0 = p.x, p.y, p.z
-    x1, y1, z1 = p.x + p.sx, p.y + p.sy, p.z + p.sz
-    return [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
-            (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
-
-
-QUADS = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-
-
 # ------------------------------------------------------------------ Rhino
 def export_rhino(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> List[Path]:
     model = rhino3dm.File3dm()
@@ -43,27 +33,24 @@ def export_rhino(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> Lis
         layer.Color = (r, g, b, 255) if role != "CNC_LAYOUT" else (200, 40, 40, 255)
         layer_idx[role] = model.Layers.Add(layer)
     for p in panels:
-        bbox = rhino3dm.BoundingBox(rhino3dm.Point3d(p.x, p.y, p.z),
-                                    rhino3dm.Point3d(p.x + p.sx, p.y + p.sy, p.z + p.sz))
-        brep = rhino3dm.Brep.CreateFromBoundingBox(bbox)
         attr = rhino3dm.ObjectAttributes()
         attr.Name = p.name
         attr.LayerIndex = layer_idx[p.role]
         attr.SetUserString("section", p.section)
         attr.SetUserString("cut_size", f"{p.cut_size[0]:.1f} x {p.cut_size[1]:.1f} x {p.thickness:.1f}")
-        model.Objects.AddBrep(brep, attr)
+        _rhino_add_part(model, p, attr)
     # flat CNC outlines laid out beside the model
     ox = spec.width + 500
     cursor_y = 0.0
     for p in panels:
         w, h = p.cut_size
-        pts = [rhino3dm.Point3d(ox, cursor_y, 0), rhino3dm.Point3d(ox + w, cursor_y, 0),
-               rhino3dm.Point3d(ox + w, cursor_y + h, 0), rhino3dm.Point3d(ox, cursor_y + h, 0),
-               rhino3dm.Point3d(ox, cursor_y, 0)]
+        pts = rhino3dm.Point3dList()
+        for u, v in p.outline2d() + [p.outline2d()[0]]:
+            pts.Add(ox + u, cursor_y + v, 0)
         attr = rhino3dm.ObjectAttributes()
         attr.Name = f"CUT {p.name}"
         attr.LayerIndex = layer_idx["CNC_LAYOUT"]
-        model.Objects.AddPolyline(rhino3dm.Point3dList(pts) if hasattr(rhino3dm, "Point3dList") else pts, attr)
+        model.Objects.AddCurve(rhino3dm.PolylineCurve(pts), attr)
         for hole in p.holes:
             model.Objects.AddCircle(rhino3dm.Circle(rhino3dm.Point3d(ox + hole.x, cursor_y + hole.y, 0),
                                                     hole.diameter / 2), attr)
@@ -77,9 +64,45 @@ def export_rhino(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> Lis
     return [p3dm, gh]
 
 
+def _rhino_add_part(model, p: Panel, attr) -> None:
+    if not p.outline:
+        bbox = rhino3dm.BoundingBox(rhino3dm.Point3d(p.x, p.y, p.z),
+                                    rhino3dm.Point3d(p.x + p.sx, p.y + p.sy, p.z + p.sz))
+        model.Objects.AddBrep(rhino3dm.Brep.CreateFromBoundingBox(bbox), attr)
+        return
+    a, b = p.cut_axes()
+    origin = (p.x, p.y, p.z)
+    pts = rhino3dm.Point3dList()
+    for u, v in p.outline2d() + [p.outline2d()[0]]:
+        c = [0.0, 0.0, 0.0]
+        c[a], c[b], c[p.axis] = origin[a] + u, origin[b] + v, origin[p.axis]
+        pts.Add(*c)
+    ext = rhino3dm.Extrusion.Create(rhino3dm.PolylineCurve(pts), p.thickness, True)
+    if ext is None:
+        verts, tris = p.mesh()
+        m = rhino3dm.Mesh()
+        for v in verts:
+            m.Vertices.Add(*v)
+        for t in tris:
+            m.Faces.AddFace(*t)
+        m.Normals.ComputeNormals()
+        model.Objects.AddMesh(m, attr)
+        return
+    bb = ext.GetBoundingBox()
+    lo = (bb.Min.X, bb.Min.Y, bb.Min.Z)[p.axis]
+    if abs(lo - origin[p.axis]) > 0.01:  # extruded the wrong way: shift onto the panel's slot
+        mv = [0.0, 0.0, 0.0]
+        mv[p.axis] = origin[p.axis] - lo
+        ext.Translate(rhino3dm.Vector3d(*mv))
+    model.Objects.AddExtrusion(ext, attr)
+
+
 def _mini(p: Panel) -> dict:
-    return {"n": p.name, "r": p.role, "s": p.section, "b": [p.x, p.y, p.z, p.sx, p.sy, p.sz], "a": p.axis,
-            "h": [[h.x, h.y, h.diameter] for h in p.holes]}
+    d = {"n": p.name, "r": p.role, "s": p.section, "b": [p.x, p.y, p.z, p.sx, p.sy, p.sz], "a": p.axis,
+         "h": [[h.x, h.y, h.diameter] for h in p.holes]}
+    if p.outline:
+        d["o"] = [[round(u, 1), round(v, 1)] for u, v in p.outline]
+    return d
 
 
 GH_TEMPLATE = '''"""
@@ -120,15 +143,27 @@ for p in PANELS:
     dx = ((x + sx / 2.0) - cx) * ex
     dy = ((y + sy / 2.0) - cy) * ex
     dz = ((z + sz / 2.0) - cz) * ex
-    box = rg.BoundingBox(rg.Point3d(x + dx, y + dy, z + dz), rg.Point3d(x + sx + dx, y + sy + dy, z + sz + dz))
-    breps.append(rg.Brep.CreateFromBox(box))
+    dims = [sx, sy, sz]
+    ax = [i for i in range(3) if i != p["a"]]
+    w, h = dims[ax[0]], dims[ax[1]]
+    outline = p.get("o") or [[0, 0], [w, 0], [w, h], [0, h]]
+    org = [x + dx, y + dy, z + dz]
+
+    def to3d(u, v, wv=0.0):
+        c = [0.0, 0.0, 0.0]
+        c[ax[0]], c[ax[1]], c[p["a"]] = org[ax[0]] + u, org[ax[1]] + v, org[p["a"]] + wv
+        return rg.Point3d(c[0], c[1], c[2])
+
+    crv = rg.PolylineCurve([to3d(u, v) for u, v in outline + [outline[0]]])
+    vec = [0.0, 0.0, 0.0]
+    vec[p["a"]] = dims[p["a"]]
+    brep = rg.Surface.CreateExtrusion(crv, rg.Vector3d(vec[0], vec[1], vec[2])).ToBrep()
+    capped = brep.CapPlanarHoles(0.01)
+    breps.append(capped or brep)
     names.append(p["n"])
     if layout:
-        dims = [sx, sy, sz]
-        ax = [i for i in range(3) if i != p["a"]]
-        w, h = dims[ax[0]], dims[ax[1]]
         ox = cx * 2.0 + 500.0
-        cut_curves.append(rg.Rectangle3d(rg.Plane(rg.Point3d(ox, yoff, 0), rg.Vector3d.ZAxis), w, h).ToNurbsCurve())
+        cut_curves.append(rg.PolylineCurve([rg.Point3d(ox + u, yoff + v, 0) for u, v in outline + [outline[0]]]))
         for hx, hy, d in p["h"]:
             holes.append(rg.Circle(rg.Point3d(ox + hx, yoff + hy, 0), d / 2.0).ToNurbsCurve())
         yoff += h + 40.0
@@ -154,13 +189,13 @@ def export_sketchup(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> 
         "  m.color = Sketchup::Color.new(*rgb)",
         "  m",
         "end",
-        "def ff_panel(parent, name, x, y, z, sx, sy, sz, mat)",
+        "# pts: outline of the part's base face in mm (world XYZ); dir: unit vector of the thickness axis",
+        "def ff_part(parent, name, pts, dir, thick, mat)",
         "  g = parent.entities.add_group",
         "  g.name = name",
-        "  pts = [[x.mm, y.mm, z.mm], [(x+sx).mm, y.mm, z.mm], [(x+sx).mm, (y+sy).mm, z.mm], [x.mm, (y+sy).mm, z.mm]]",
-        "  f = g.entities.add_face(pts)",
-        "  f.reverse! if f.normal.z < 0",
-        "  f.pushpull(sz.mm)",
+        "  f = g.entities.add_face(pts.map { |p| Geom::Point3d.new(p[0].mm, p[1].mm, p[2].mm) })",
+        "  f.reverse! if f.normal.dot(Geom::Vector3d.new(*dir)) < 0",
+        "  f.pushpull(thick.mm)",
         "  g.material = mat",
         "  g",
         "end",
@@ -169,7 +204,12 @@ def export_sketchup(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> 
         col = next(p.color for p in panels if p.role == role)
         lines.append(f"mat_{role} = ff_material(model, 'FF_{role}', {list(_rgb(col))})")
     for p in panels:
-        lines.append(f"ff_panel(root, {json.dumps(p.name)}, {p.x}, {p.y}, {p.z}, {p.sx}, {p.sy}, {p.sz}, mat_{p.role})")
+        verts, _ = p.mesh()
+        base = verts[:len(p.outline2d())]
+        d3 = [0, 0, 0]
+        d3[p.axis] = 1
+        pts = "[" + ",".join(f"[{x:g},{y:g},{z:g}]" for x, y, z in base) + "]"
+        lines.append(f"ff_part(root, {json.dumps(p.name)}, {pts}, {d3}, {p.thickness:g}, mat_{p.role})")
     lines += ["model.commit_operation", "Sketchup.active_model.active_view.zoom_extents", "puts 'Seshat model built.'"]
     rb = d / f"{_safe(spec.name)}_sketchup.rb"
     rb.write_text("\n".join(lines) + "\n")
@@ -187,20 +227,18 @@ def _collada(spec: FurnitureSpec, panels: List[Panel]) -> str:
                    f'<color>{rr:.3f} {gg:.3f} {bb:.3f} 1</color></diffuse></lambert></technique></profile_COMMON></effect>')
         mats.append(f'<material id="mat-{r}" name="{r}"><instance_effect url="#fx-{r}"/></material>')
     for i, p in enumerate(panels):
-        c = _box_corners(p)
-        pos = " ".join(f"{v:.3f}" for pt in c for v in pt)
-        tris = []
-        for a, b, cc, dd in QUADS:
-            tris += [a, b, cc, a, cc, dd]
+        verts, tri_idx = p.mesh()
+        pos = " ".join(f"{v:.3f}" for pt in verts for v in pt)
+        tris = [k for t in tri_idx for k in t]
         gid = f"g{i}"
         geoms.append(
             f'<geometry id="{gid}" name="{escape(p.name)}"><mesh>'
-            f'<source id="{gid}-pos"><float_array id="{gid}-arr" count="24">{pos}</float_array>'
-            f'<technique_common><accessor source="#{gid}-arr" count="8" stride="3">'
+            f'<source id="{gid}-pos"><float_array id="{gid}-arr" count="{len(verts) * 3}">{pos}</float_array>'
+            f'<technique_common><accessor source="#{gid}-arr" count="{len(verts)}" stride="3">'
             f'<param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/>'
             f'</accessor></technique_common></source>'
             f'<vertices id="{gid}-vtx"><input semantic="POSITION" source="#{gid}-pos"/></vertices>'
-            f'<triangles material="m" count="12"><input semantic="VERTEX" source="#{gid}-vtx" offset="0"/>'
+            f'<triangles material="m" count="{len(tri_idx)}"><input semantic="VERTEX" source="#{gid}-vtx" offset="0"/>'
             f'<p>{" ".join(map(str, tris))}</p></triangles></mesh></geometry>')
         nodes.append(
             f'<node id="n{i}" name="{escape(p.name)}"><instance_geometry url="#{gid}"><bind_material>'
@@ -235,9 +273,16 @@ def export_3dsmax(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> Li
         r, g, b = _rgb(next(p.color for p in panels if p.role == role))
         ms.append(f"mat_{role} = PhysicalMaterial name:\"FF_{role}\" base_color:(color {r} {g} {b})")
     for p in panels:
-        cx, cy = p.x + p.sx / 2, p.y + p.sy / 2
-        ms.append(f"b = Box name:{json.dumps(p.name)} width:{p.sx} length:{p.sy} height:{p.sz} "
-                  f"pos:[{cx},{cy},{p.z}] material:mat_{p.role}")
+        if p.outline:  # curved part: explicit editable mesh (MAXScript faces are 1-based)
+            verts, tris = p.mesh()
+            vs = ",".join(f"[{x:g},{y:g},{z:g}]" for x, y, z in verts)
+            fs = ",".join(f"[{a + 1},{b + 1},{c + 1}]" for a, b, c in tris)
+            ms.append(f"b = mesh name:{json.dumps(p.name)} vertices:#({vs}) faces:#({fs}) material:mat_{p.role}")
+            ms.append("meshop.autoSmooth b #{1..b.numfaces} 30.0; update b")
+        else:
+            cx, cy = p.x + p.sx / 2, p.y + p.sy / 2
+            ms.append(f"b = Box name:{json.dumps(p.name)} width:{p.sx} length:{p.sy} height:{p.sz} "
+                      f"pos:[{cx},{cy},{p.z}] material:mat_{p.role}")
         ms.append(f"setUserProp b \"section\" \"{p.section}\"; append ffObjs b")
     ms += [f"group ffObjs name:{json.dumps(spec.name)}", "max zoomext sel all",
            "-- saveMaxFile ((getDir #scene) + \"\\\\" + _safe(spec.name) + ".max\")"]
@@ -260,9 +305,10 @@ def _obj(spec: FurnitureSpec, panels: List[Panel]):
     for p in panels:
         lines.append(f"o {_safe(p.name)}")
         lines.append(f"usemtl {p.role}")
-        for pt in _box_corners(p):
+        verts, tris = p.mesh()
+        for pt in verts:
             lines.append("v {:.3f} {:.3f} {:.3f}".format(*pt))
-        for q in QUADS:
-            lines.append("f " + " ".join(str(vi + k) for k in q))
-        vi += 8
+        for t in tris:
+            lines.append("f " + " ".join(str(vi + k) for k in t))
+        vi += len(verts)
     return "\n".join(lines) + "\n", "\n".join(mtl)

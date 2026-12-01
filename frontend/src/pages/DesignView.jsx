@@ -74,12 +74,15 @@ export default function DesignView() {
           <h3>Specification</h3>
           <dl>
             <dt>Overall</dt><dd>{d.spec.width} × {d.spec.depth} × {d.spec.height} mm</dd>
-            <dt>Material</dt><dd>{d.spec.material}, {d.spec.thickness} mm (back {d.spec.back_thickness} mm)</dd>
+            <dt>Material</dt><dd>{d.spec.material}, {d.spec.thickness} mm{d.spec.construction === 'ribbed' ? '' : ` (back ${d.spec.back_thickness} mm)`}</dd>
             <dt>Style</dt><dd>{d.spec.style}</dd>
-            <dt>Base</dt><dd>{d.spec.base}{d.spec.base_height ? `, ${d.spec.base_height} mm` : ''}</dd>
+            <dt>Build</dt><dd>{d.spec.construction === 'ribbed'
+              ? `${d.panels.filter((p) => p.role === 'rib').length} curved ribs · ${d.spec.band_width} mm band · ${d.spec.rib_gap} mm gaps`
+              : `Flat panels · base: ${d.spec.base}${d.spec.base_height ? `, ${d.spec.base_height} mm` : ''}`}</dd>
             <dt>Parts</dt><dd>{d.stats.parts} panels · {d.panels.reduce((a, p) => a + p.holes.length, 0)} drill ops</dd>
             <dt>Sheets</dt><dd>{d.stats.sheets} × 2440×1220 · {d.stats.yield_pct}% yield</dd>
           </dl>
+          {d.stats.oversize_parts?.length > 0 && <div className="alert error small">Larger than a 2440×1220 sheet: {d.stats.oversize_parts.join(', ')}. Reduce the size or split these parts.</div>}
           <div className="swatch" style={{ background: d.spec.color }} />
           {d.prompt && <><h4>Brief</h4><p className="small muted">{d.prompt}</p></>}
           {d.has_reference && owner && <RefImage id={d.id} />}
@@ -180,7 +183,7 @@ function SpecEditor({ d, onSaved, ent }) {
     setBusy(true); setErr('')
     try { onSaved(await api(`/designs/${d.id}`, { method: 'PUT', body: { spec: s, formats } })) } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
-  const isCase = ['cabinet', 'sideboard', 'tv_unit', 'nightstand', 'bookshelf', 'wardrobe'].includes(s.furniture_type)
+  const isCase = s.construction !== 'ribbed' && ['cabinet', 'sideboard', 'tv_unit', 'nightstand', 'bookshelf', 'wardrobe'].includes(s.furniture_type)
 
   return (
     <div className="card editor">
@@ -193,6 +196,12 @@ function SpecEditor({ d, onSaved, ent }) {
           {['none', 'plinth', 'legs', 'slab'].map((b) => <option key={b}>{b}</option>)}</select></label>
         <label>Material<input value={s.material} onChange={(e) => setS({ ...s, material: e.target.value })} /></label>
         <label>Finish colour<input type="color" value={s.color} onChange={(e) => setS({ ...s, color: e.target.value })} /></label>
+        <label>Construction<select value={s.construction || 'panel'} onChange={(e) => setS({ ...s, construction: e.target.value })}>
+          <option value="panel">Flat panels</option><option value="ribbed">Curved ribs (sculptural)</option></select></label>
+        {s.construction === 'ribbed' && <>
+          <label>Rib band depth (mm)<input type="number" min="30" max="300" value={s.band_width} onChange={num('band_width')} /></label>
+          <label>Gap between ribs (mm)<input type="number" min="3" max="300" value={s.rib_gap} onChange={num('rib_gap')} /></label>
+        </>}
       </div>
       {isCase && (
         <>

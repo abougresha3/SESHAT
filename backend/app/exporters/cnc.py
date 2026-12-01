@@ -18,11 +18,28 @@ LAYERS = {
     "DRILL_CONFIRMAT": 5, # blue  - 7mm through
     "DRILL_SHELF_PIN": 3, # green - 5mm x 12 deep
     "POCKET_HINGE": 6,    # magenta - 35mm x 13 deep
+    "DRILL_ROD": 4,       # cyan  - 10mm through, connecting rods
     "LABEL": 7,
     "SHEET": 8,
     "DIM": 2,
 }
-HOLE_LAYER = {"confirmat": "DRILL_CONFIRMAT", "shelf_pin": "DRILL_SHELF_PIN", "hinge_cup": "POCKET_HINGE"}
+HOLE_LAYER = {"confirmat": "DRILL_CONFIRMAT", "shelf_pin": "DRILL_SHELF_PIN", "hinge_cup": "POCKET_HINGE",
+              "rod": "DRILL_ROD"}
+
+
+def _local_pts(p: Panel, rotated: bool):
+    """Cut outline in sheet orientation (rotation matches the hole transform)."""
+    pts = p.outline2d()
+    if rotated:
+        return [(v, p.cut_size[0] - u) for u, v in pts]
+    return pts
+
+
+def _label_anchor(p: Panel, rotated: bool, w: float, h: float):
+    if p.outline and p.holes:
+        hole = p.holes[len(p.holes) // 2]
+        return (hole.y, p.cut_size[0] - hole.x) if rotated else (hole.x, hole.y + 25)
+    return w / 2, h / 2
 
 SHEET_W, SHEET_H = 2440.0, 1220.0
 KERF = 8.0     # spacing between parts (tool diameter + safety)
@@ -42,7 +59,7 @@ def _draw_part(msp, p: Panel, ox: float, oy: float, rotated: bool = False, label
     w, h = p.cut_size
     if rotated:
         w, h = h, w
-    msp.add_lwpolyline([(ox, oy), (ox + w, oy), (ox + w, oy + h), (ox, oy + h)], close=True,
+    msp.add_lwpolyline([(ox + u, oy + v) for u, v in _local_pts(p, rotated)], close=True,
                        dxfattribs={"layer": "CUT_OUTSIDE"})
     for hole in p.holes:
         hx, hy = (hole.y, p.cut_size[0] - hole.x) if rotated else (hole.x, hole.y)
@@ -50,9 +67,10 @@ def _draw_part(msp, p: Panel, ox: float, oy: float, rotated: bool = False, label
                        dxfattribs={"layer": HOLE_LAYER.get(hole.kind, "DRILL_CONFIRMAT")})
     if label:
         txt = f"{p.name}  {p.cut_size[0]:.0f}x{p.cut_size[1]:.0f}x{p.thickness:.0f}"
-        size = max(6.0, min(25.0, min(w, h) / 8))
+        size = max(6.0, min(25.0, min(w, h) / 8)) if not p.outline else 12.0
+        lx, ly = _label_anchor(p, rotated, w, h)
         msp.add_text(txt, height=size, dxfattribs={"layer": "LABEL"}).set_placement(
-            (ox + w / 2, oy + h / 2), align=TextEntityAlignment.MIDDLE_CENTER)
+            (ox + lx, oy + ly), align=TextEntityAlignment.MIDDLE_CENTER)
 
 
 def part_dxf(p: Panel, path: Path) -> None:
@@ -88,14 +106,17 @@ def nest(panels: List[Panel], sheet_w=SHEET_W, sheet_h=SHEET_H) -> Tuple[List[Pl
         items = sorted(by_t[t], key=lambda p: max(p.cut_size) * min(p.cut_size), reverse=True)
         sheets: List[dict] = []  # each: {rows: [ {y, h, x} ], y_used}
         for p in items:
-            w, h = p.cut_size
-            # orient long edge along sheet length
-            if h > w:
-                w, h, rot = h, w, True
-            else:
-                rot = False
-            if w > sheet_w - 2 * MARGIN:
-                w, h, rot = h, w, not rot
+            cw, ch = p.cut_size
+            usable_w, usable_h = sheet_w - 2 * MARGIN, sheet_h - 2 * MARGIN
+
+            def per_sheet(w, h):
+                if w > usable_w or h > usable_h:
+                    return 0
+                return int((usable_w + KERF) // (w + KERF)) * int((usable_h + KERF) // (h + KERF))
+
+            # pick the orientation that fits more copies on a sheet; tie -> long edge along sheet length
+            options = [(per_sheet(cw, ch), cw >= ch, cw, ch, False), (per_sheet(ch, cw), ch > cw, ch, cw, True)]
+            _, _, w, h, rot = max(options)
             done = False
             for si, s in enumerate(sheets):
                 for row in s["rows"]:
@@ -154,10 +175,16 @@ def sheets_svg(placed: List[Placed], n_sheets: int) -> List[str]:
             if pl.rotated:
                 w, h = h, w
             y = SHEET_H - pl.y - h
-            parts.append(f'<rect x="{pl.x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{pl.panel.color}" fill-opacity="0.45" '
+            poly = " ".join(f"{pl.x + u:.1f},{SHEET_H - pl.y - v:.1f}" for u, v in _local_pts(pl.panel, pl.rotated))
+            parts.append(f'<polygon points="{poly}" fill="{pl.panel.color}" fill-opacity="0.45" '
                          f'stroke="#c0392b" stroke-width="2"/>')
-            fs = max(10, min(32, min(w, h) / 6))
-            parts.append(f'<text x="{pl.x + w / 2:.1f}" y="{y + h / 2:.1f}" font-size="{fs:.0f}" text-anchor="middle" '
+            for hole in pl.panel.holes:
+                hx, hy = (hole.y, pl.panel.cut_size[0] - hole.x) if pl.rotated else (hole.x, hole.y)
+                parts.append(f'<circle cx="{pl.x + hx:.1f}" cy="{SHEET_H - pl.y - hy:.1f}" r="{hole.diameter / 2:.1f}" '
+                             f'fill="none" stroke="#2f6fdb" stroke-width="1.5"/>')
+            fs = max(10, min(32, min(w, h) / 6)) if not pl.panel.outline else 14
+            lx, ly = _label_anchor(pl.panel, pl.rotated, w, h)
+            parts.append(f'<text x="{pl.x + lx:.1f}" y="{SHEET_H - pl.y - ly:.1f}" font-size="{fs:.0f}" text-anchor="middle" '
                          f'dominant-baseline="middle" font-family="sans-serif" fill="#2b2118">{_esc(pl.panel.name)}</text>')
         parts.append("</svg>")
         out.append("".join(parts))
@@ -180,8 +207,13 @@ def drawings_dxf(spec: FurnitureSpec, panels: List[Panel], path: Path) -> None:
         "TOP VIEW": (lambda p: (p.x, p.y, p.sx, p.sy), (0, spec.height + gap), (spec.width, spec.depth)),
     }
     for title, (proj, (ox, oy), (vw, vh)) in views.items():
+        plane = {"FRONT VIEW": (0, 2), "SIDE VIEW": (1, 2), "TOP VIEW": (0, 1)}[title]
         for p in panels:
             a, b, w, h = proj(p)
+            if p.outline and p.cut_axes() == plane:
+                msp.add_lwpolyline([(ox + a + u, oy + b + v) for u, v in p.outline2d()], close=True,
+                                   dxfattribs={"layer": "CUT_OUTSIDE"})
+                continue
             msp.add_lwpolyline([(ox + a, oy + b), (ox + a + w, oy + b), (ox + a + w, oy + b + h), (ox + a, oy + b + h)],
                                close=True, dxfattribs={"layer": "CUT_OUTSIDE" if p.role != "back" else "SHEET"})
         msp.add_text(title, height=30, dxfattribs={"layer": "LABEL"}).set_placement((ox, oy - 120))
@@ -201,6 +233,14 @@ def cutlist_csv(panels: List[Panel], spec: FurnitureSpec) -> str:
         L, W = p.cut_size
         w.writerow([i, p.name, p.section, p.role, f"{L:.1f}", f"{W:.1f}", f"{p.thickness:.1f}",
                     spec.material, len(p.holes)])
+    ribs = [p for p in panels if p.role == "rib"]
+    if ribs:
+        rods = sum(1 for h in ribs[0].holes if h.kind == "rod")
+        gap = (spec.width - len(ribs) * spec.thickness) / max(len(ribs) - 1, 1)
+        w.writerow([])
+        w.writerow(["Hardware", "Item", "", "", "Length (mm)", "Qty", "", "", "Note"])
+        w.writerow(["", "M8 threaded rod", "", "", f"{spec.width + 20:.0f}", rods, "", "", "through all ribs, nut + washer each end"])
+        w.writerow(["", "Spacer tube Ø14/8.5", "", "", f"{gap:.1f}", rods * (len(ribs) - 1), "", "", "between neighbouring ribs"])
     return buf.getvalue()
 
 
@@ -219,6 +259,10 @@ def export_cnc(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> dict:
         (sheets_dir / f"sheet_{i:02d}.svg").write_text(svg)
     drawings_dxf(spec, panels, out_dir / "cnc" / "drawings_front_side_top.dxf")
     (out_dir / "cnc" / "cut_list.csv").write_text(cutlist_csv(panels, spec))
+    usable = (SHEET_W - 2 * MARGIN, SHEET_H - 2 * MARGIN)
+    oversize = [p.name for p in panels
+                if not ((max(p.cut_size) <= usable[0] and min(p.cut_size) <= usable[1]))]
     total_area = sum(p.cut_size[0] * p.cut_size[1] for p in panels) / 1e6
     return {"sheets": n, "parts": len(panels), "panel_area_m2": round(total_area, 2),
-            "yield_pct": round(100 * total_area / max(n * SHEET_W * SHEET_H / 1e6, 1e-9), 1)}
+            "yield_pct": round(100 * total_area / max(n * SHEET_W * SHEET_H / 1e6, 1e-9), 1),
+            "oversize_parts": oversize}

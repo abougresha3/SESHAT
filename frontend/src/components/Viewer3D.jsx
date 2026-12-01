@@ -2,6 +2,29 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
+// Curved (outline) part: extrude its 2D cut outline, then rotate it into the panel's world slot.
+// Local shape coords (u, v) live on the panel's two cut axes, extrusion w runs along its thickness axis.
+function ribGeometry(p) {
+  const shape = new THREE.Shape(p.outline.map(([u, v]) => new THREE.Vector2(u, v)))
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: p.thickness, bevelEnabled: false, curveSegments: 1 })
+  const cut = [0, 1, 2].filter((a) => a !== p.axis)
+  // world axis index -> three.js axis index (world Z up becomes three Y up)
+  const toThree = [0, 2, 1]
+  const m = new THREE.Matrix4()
+  const cols = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  cols[0].setComponent(toThree[cut[0]], 1) // u
+  cols[1].setComponent(toThree[cut[1]], 1) // v
+  cols[2].setComponent(toThree[p.axis], 1) // w
+  m.makeBasis(cols[0], cols[1], cols[2])
+  geo.applyMatrix4(m)
+  geo.computeBoundingBox()
+  const c = new THREE.Vector3()
+  geo.boundingBox.getCenter(c)
+  geo.translate(-c.x, -c.y, -c.z)
+  geo.computeVertexNormals()
+  return geo
+}
+
 // World data is mm with Z up (X width, Y depth, Z height). Three.js is Y up, so map (x, y, z) -> (x, z, y).
 export default function Viewer3D({ panels, explode = 0, selected, onSelect, height = 460 }) {
   const mount = useRef(null)
@@ -85,14 +108,14 @@ export default function Viewer3D({ panels, explode = 0, selected, onSelect, heig
     panels.forEach((p) => { max = [Math.max(max[0], p.x + p.sx), Math.max(max[1], p.y + p.sy), Math.max(max[2], p.z + p.sz)] })
     const c = [max[0] / 2, max[1] / 2, max[2] / 2]
     panels.forEach((p, i) => {
-      const geo = new THREE.BoxGeometry(p.sx, p.sz, p.sy)
-      const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.75, metalness: 0 })
+      const geo = p.outline ? ribGeometry(p) : new THREE.BoxGeometry(p.sx, p.sz, p.sy)
+      const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.75, metalness: 0, side: p.outline ? THREE.DoubleSide : THREE.FrontSide })
       const mesh = new THREE.Mesh(geo, mat)
       mesh.castShadow = true
       mesh.receiveShadow = true
       const center = [p.x + p.sx / 2, p.y + p.sy / 2, p.z + p.sz / 2]
       mesh.userData = { index: i, center, dir: [center[0] - c[0], center[1] - c[1], center[2] - c[2]] }
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x3b2f25, transparent: true, opacity: 0.35 }))
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: 0x3b2f25, transparent: true, opacity: 0.35 }))
       mesh.add(edges)
       group.add(mesh)
     })

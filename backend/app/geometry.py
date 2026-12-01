@@ -9,14 +9,16 @@ panels touch each other.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
-from .spec import FurnitureSpec, FurnitureType, CASE_TYPES
+import math
+
+from .spec import FurnitureSpec, FurnitureType, CASE_TYPES, preset_for
 
 # brightness factor per role, applied to the design's finish colour
 ROLE_SHADE = {
     "carcass": 1.0, "top": 0.92, "shelf": 1.06, "back": 0.8, "door": 1.1, "drawer_front": 1.1,
-    "drawer_box": 1.12, "base": 0.7, "leg": 0.7, "rail": 0.88, "slat": 1.06,
+    "drawer_box": 1.12, "base": 0.7, "leg": 0.7, "rail": 0.88, "slat": 1.06, "rib": 1.0,
 }
 
 
@@ -39,7 +41,7 @@ class Hole:
     y: float
     diameter: float
     depth: float  # 0 = through
-    kind: str  # "confirmat", "shelf_pin", "hinge_cup"
+    kind: str  # "confirmat", "shelf_pin", "hinge_cup", "rod"
 
 
 @dataclass
@@ -56,6 +58,8 @@ class Panel:
     section: str = "main"
     holes: List[Hole] = field(default_factory=list)
     finish: str = "#c8a27a"
+    # Optional free-form cut outline in panel-local 2D coords (same frame as holes). None = rectangle.
+    outline: Optional[List[List[float]]] = None
 
     @property
     def thickness(self) -> float:
@@ -74,12 +78,99 @@ class Panel:
     def color(self) -> str:
         return _tint(self.finish, ROLE_SHADE.get(self.role, 1.0))
 
+    def outline2d(self) -> List[Tuple[float, float]]:
+        if self.outline:
+            return [(u, v) for u, v in self.outline]
+        w, h = self.cut_size
+        return [(0, 0), (w, 0), (w, h), (0, h)]
+
+    def mesh(self):
+        """World-space triangle mesh: (vertices [(x,y,z)], triangles [(i,j,k)]), outward-facing."""
+        pts = self.outline2d()
+        if _signed_area(pts) < 0:
+            pts = pts[::-1]
+        tris2d = _triangulate(pts)
+        a, b = self.cut_axes()
+        origin = (self.x, self.y, self.z)
+        t = self.thickness
+        n = len(pts)
+        verts = []
+        for w in (0.0, t):
+            for u, v in pts:
+                c = [0.0, 0.0, 0.0]
+                c[a], c[b], c[self.axis] = origin[a] + u, origin[b] + v, origin[self.axis] + w
+                verts.append(tuple(round(q, 3) for q in c))
+        # (a, b, axis) handedness decides which cap faces +axis
+        right = (a, b, self.axis) in ((0, 1, 2), (1, 2, 0), (2, 0, 1))
+        tris = []
+        for i, j, k in tris2d:
+            if right:
+                tris.append((n + i, n + j, n + k)); tris.append((k, j, i))
+            else:
+                tris.append((i, j, k)); tris.append((n + k, n + j, n + i))
+        for i in range(n):
+            j = (i + 1) % n
+            if right:
+                tris.append((i, j, n + j)); tris.append((i, n + j, n + i))
+            else:
+                tris.append((j, i, n + i)); tris.append((j, n + i, n + j))
+        return verts, tris
+
     def to_dict(self) -> dict:
         d = asdict(self)
         d["thickness"] = round(self.thickness, 2)
         d["cut_length"], d["cut_width"] = (round(v, 2) for v in self.cut_size)
         d["color"] = self.color
         return d
+
+
+def _signed_area(pts) -> float:
+    return 0.5 * sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1]
+                     for i in range(len(pts)))
+
+
+_TRI_CACHE: dict = {}
+
+
+def _triangulate(pts) -> List[Tuple[int, int, int]]:
+    """Ear clipping for a simple CCW polygon."""
+    key = tuple((round(u, 2), round(v, 2)) for u, v in pts)
+    if key in _TRI_CACHE:
+        return _TRI_CACHE[key]
+    if len(pts) == 4 and _signed_area(pts) > 0:
+        res = [(0, 1, 2), (0, 2, 3)]
+        _TRI_CACHE[key] = res
+        return res
+    idx = list(range(len(pts)))
+    res = []
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    def inside(p, a, b, c):
+        return cross(a, b, p) >= 0 and cross(b, c, p) >= 0 and cross(c, a, p) >= 0
+
+    guard = 0
+    while len(idx) > 3 and guard < len(pts) * len(pts):
+        guard += 1
+        found = False
+        for k in range(len(idx)):
+            i0, i1, i2 = idx[k - 1], idx[k], idx[(k + 1) % len(idx)]
+            a, b, c = pts[i0], pts[i1], pts[i2]
+            if cross(a, b, c) <= 1e-9:
+                continue
+            if any(inside(pts[j], a, b, c) for j in idx if j not in (i0, i1, i2)):
+                continue
+            res.append((i0, i1, i2))
+            idx.pop(k)
+            found = True
+            break
+        if not found:  # degenerate / self-touching outline: fan the rest so we still get a solid
+            break
+    for k in range(1, len(idx) - 1):
+        res.append((idx[0], idx[k], idx[k + 1]))
+    _TRI_CACHE[key] = res
+    return res
 
 
 class Builder:
@@ -123,7 +214,12 @@ def _case(spec: FurnitureSpec, b: Builder) -> None:
     inner_x0, inner_x1 = cx0 + t, cx0 + cw - t
     b.add("Bottom", "carcass", inner_x0, 0, z0, inner_x1 - inner_x0, D - bt, t, "carcass")
     # back panel (sits behind bottom, between sides)
-    b.add("Back", "back", inner_x0, D - bt, z0, inner_x1 - inner_x0, bt, carcass_top - z0, "carcass")
+    back_w, back_h = inner_x1 - inner_x0, carcass_top - z0
+    max_short = 1190.0  # usable short side of a 2440 x 1220 sheet
+    pieces = 1 if min(back_w, back_h) <= max_short else int(back_h // max_short) + 1
+    for k in range(pieces):
+        ph = back_h / pieces
+        b.add("Back", "back", inner_x0, D - bt, z0 + k * ph, back_w, bt, ph, "carcass")
 
     # base
     if spec.base == "plinth" and base_h > 0:
@@ -264,6 +360,97 @@ def _chair(spec: FurnitureSpec, b: Builder) -> None:
     b.add("Front Stretcher", "rail", t, 40, 140, W - 2 * t, t, 80, "frame")
 
 
+# ---------------------------------------------------------------- ribbed (curved profile) pieces
+def _catmull(points, samples=10):
+    if len(points) < 3:
+        return points
+    pts = [points[0]] + points + [points[-1]]
+    out = []
+    for i in range(1, len(pts) - 2):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
+        for s_ in range(samples):
+            t = s_ / samples
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
+                                    + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3) for k in (0, 1)))
+    out.append(points[-1])
+    # drop near-duplicates
+    clean = [out[0]]
+    for q in out[1:]:
+        if math.dist(q, clean[-1]) > 2.0:
+            clean.append(q)
+    return clean
+
+
+def _band_outline(center, half):
+    """Offset an open centre line both ways and close it with round end caps."""
+    n = len(center)
+    normals = []
+    for i in range(n):
+        a = center[max(i - 1, 0)]
+        b = center[min(i + 1, n - 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(dx, dy) or 1.0
+        normals.append((-dy / L, dx / L))
+    left = [(c[0] + nx * half, c[1] + ny * half) for c, (nx, ny) in zip(center, normals)]
+    right = [(c[0] - nx * half, c[1] - ny * half) for c, (nx, ny) in zip(center, normals)]
+
+    def cap(c, nrm, forward):
+        ang0 = math.atan2(nrm[1], nrm[0])
+        steps = 8
+        pts = []
+        for k in range(1, steps):
+            ang = ang0 - math.pi * k / steps if forward else ang0 + math.pi * k / steps
+            pts.append((c[0] + math.cos(ang) * half, c[1] + math.sin(ang) * half))
+        return pts
+
+    end_cap = cap(center[-1], normals[-1], True)
+    start_cap = cap(center[0], (-normals[0][0], -normals[0][1]), True)
+    return left + end_cap + right[::-1] + start_cap
+
+
+def _ribbed(spec: FurnitureSpec, b: Builder) -> None:
+    W, D, H, t = spec.width, spec.depth, spec.height, spec.thickness
+    band = min(spec.band_width, D / 3, H / 3)
+    prof = spec.profile if len(spec.profile) >= 3 else preset_for(spec.furniture_type)
+    # scale the normalised centre line so the band fits exactly inside depth x height
+    ctrl = [(band / 2 + p.y * (D - band), band / 2 + p.z * (H - band)) for p in prof]
+    center = _catmull(ctrl, 10)
+    outline = _band_outline(center, band / 2)
+    if _signed_area(outline) < 0:
+        outline = outline[::-1]
+    minu = min(u for u, _ in outline)
+    minv = min(v for _, v in outline)
+    outline = [(round(u - minu, 2), round(v - minv, 2)) for u, v in outline]
+    center = [(u - minu, v - minv) for u, v in center]
+    ou = max(u for u, _ in outline)
+    ov = max(v for _, v in outline)
+    # connecting rods along the centre line
+    holes = []
+    total = sum(math.dist(center[i], center[i + 1]) for i in range(len(center) - 1))
+    spacing = max(160.0, total / 9)
+    dist_acc, next_at = 0.0, max(60.0, (total % spacing) / 2 + 60)
+    for i in range(len(center) - 1):
+        seg = math.dist(center[i], center[i + 1])
+        while next_at <= dist_acc + seg and next_at < total - 60:
+            f = (next_at - dist_acc) / seg if seg else 0
+            u = center[i][0] + (center[i + 1][0] - center[i][0]) * f
+            v = center[i][1] + (center[i + 1][1] - center[i][1]) * f
+            holes.append(Hole(round(u, 2), round(v, 2), 10.0, 0.0, "rod"))
+            next_at += spacing
+        dist_acc += seg
+    gap = spec.rib_gap
+    n = max(2, int((W + gap) // (t + gap)))
+    pitch = (W - t) / (n - 1)
+    oy = (D - ou) / 2
+    for k in range(n):
+        p = b.add("Rib", "rib", round(k * pitch, 2), oy, 0.0, t, ou, ov, "ribs")
+        if p:
+            p.axis = 0
+            p.outline = [list(q) for q in outline]
+            p.holes = [Hole(h.x, h.y, h.diameter, h.depth, h.kind) for h in holes]
+
+
 # ---------------------------------------------------------------- joinery
 def _overlap(a0, a1, b0, b1):
     return max(a0, b0), min(a1, b1)
@@ -327,7 +514,9 @@ def _add_joinery(panels: List[Panel]) -> None:
 def build_panels(spec: FurnitureSpec) -> List[Panel]:
     b = Builder()
     ft = spec.furniture_type
-    if ft in CASE_TYPES:
+    if spec.construction == "ribbed" or ft == FurnitureType.lounge_chair:
+        _ribbed(spec, b)
+    elif ft in CASE_TYPES:
         _case(spec, b)
     elif ft in (FurnitureType.table, FurnitureType.coffee_table, FurnitureType.desk):
         _table(spec, b)
@@ -340,5 +529,6 @@ def build_panels(spec: FurnitureSpec) -> List[Panel]:
     for p in b.panels:
         p.finish = spec.color
         p.x, p.y, p.z, p.sx, p.sy, p.sz = (round(v, 2) for v in (p.x, p.y, p.z, p.sx, p.sy, p.sz))
-    _add_joinery(b.panels)
+    if not (spec.construction == "ribbed" or ft == FurnitureType.lounge_chair):
+        _add_joinery(b.panels)
     return b.panels
