@@ -25,6 +25,8 @@ app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 MAX_IMAGE = 8 * 1024 * 1024
+# Render sets RENDER_GIT_COMMIT; elsewhere fall back to the build arg / env, then "dev"
+APP_VERSION = (os.getenv("RENDER_GIT_COMMIT") or os.getenv("SESHAT_VERSION") or "dev")[:7]
 ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 
 
@@ -429,7 +431,7 @@ def library(category: Optional[str] = None, q: Optional[str] = None, db: Session
 def meta():
     from .ai import _has_credentials
     return {"furniture_types": [t.value for t in FurnitureType], "ai_engine": "claude" if _has_credentials() else "heuristic",
-            "stripe_enabled": billing.stripe_enabled()}
+            "stripe_enabled": billing.stripe_enabled(), "version": APP_VERSION}
 
 
 # ------------------------------------------------------------------ SPA

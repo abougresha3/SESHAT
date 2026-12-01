@@ -30,6 +30,8 @@ export default function App() {
   const [user, setUser] = useState(null)
   const [ready, setReady] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [meta, setMeta] = useState(null)
+  useEffect(() => { api('/meta').then(setMeta).catch(() => {}) }, [])
   const nav = useNavigate()
 
   const refresh = useCallback(async () => {
@@ -85,6 +87,7 @@ export default function App() {
         <div className="wrap footer-inner">
           <Logo />
           <p className="muted">Photo + prompt → parametric furniture → Rhino, SketchUp, 3ds Max and CNC-ready DXF.</p>
+          {meta && <p className="muted small version">Version {meta.version} · AI: {meta.ai_engine === 'claude' ? 'Claude (reads photos)' : 'offline (text only)'}</p>}
         </div>
       </footer>
     </AuthCtx.Provider>
