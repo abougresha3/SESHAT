@@ -14,9 +14,9 @@ from typing import Optional
 
 from .spec import FurnitureSpec, FurnitureType, default_spec
 
-log = logging.getLogger("formforge.ai")
+log = logging.getLogger("seshat.ai")
 
-MODEL = os.getenv("FORMFORGE_MODEL", "claude-opus-5-5")
+MODEL = os.getenv("SESHAT_MODEL", "claude-opus-5-5")
 
 SYSTEM_PROMPT = """You are a senior furniture designer and CNC production engineer.
 You turn a client's reference photo and brief into a parametric specification for

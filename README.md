@@ -1,4 +1,4 @@
-# FormForge AI
+# Seshat
 
 AI platform that turns a **reference photo + prompt** into a parametric, CNC-ready furniture design and exports:
 
@@ -34,18 +34,18 @@ cd backend && uvicorn app.main:app --port 8000      # open http://localhost:8000
 
 For frontend hot-reload: `npm run dev` in `frontend/` (proxies `/api` to :8000) → http://localhost:5173.
 
-Or with Docker: `docker build -t formforge . && docker run -p 8000:8000 --env-file backend/.env formforge`
+Or with Docker: `docker build -t seshat . && docker run -p 8000:8000 --env-file backend/.env seshat`
 
 ## Configuration (`backend/.env.example`)
 
 - `ANTHROPIC_API_KEY` – enables Claude vision (reads the photo, estimates proportions, picks bays/drawers/doors). Without it an offline keyword/dimension parser is used.
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_STUDIO` – live monthly billing. Point a Stripe webhook at `/api/billing/webhook` (events: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`). Without keys, plans activate instantly (demo mode, flagged in the UI).
-- `FORMFORGE_SECRET` – JWT signing key (set this in production).
+- `SESHAT_SECRET` – JWT signing key (set this in production).
 - `DATABASE_URL` – defaults to SQLite; any SQLAlchemy URL (e.g. Postgres) works.
 
 ## Notes on native file formats
 
-`.gh`, `.skp` and `.max` are closed binary formats that can only be written by the vendors' own SDKs/apps. FormForge ships the open equivalents above (native `.3dm`, builder scripts that create the native model in one click, plus DAE/OBJ). To emit `.gh/.skp/.max` directly server-side, add a worker running Rhino.Compute, the SketchUp C SDK, or `3dsmaxbatch.exe` that executes the generated scripts and saves the file.
+`.gh`, `.skp` and `.max` are closed binary formats that can only be written by the vendors' own SDKs/apps. Seshat ships the open equivalents above (native `.3dm`, builder scripts that create the native model in one click, plus DAE/OBJ). To emit `.gh/.skp/.max` directly server-side, add a worker running Rhino.Compute, the SketchUp C SDK, or `3dsmaxbatch.exe` that executes the generated scripts and saves the file.
 
 ## API (summary)
 

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from .db import User, get_db, now
 
-SECRET = os.getenv("FORMFORGE_SECRET") or secrets.token_hex(32)
+SECRET = os.getenv("SESHAT_SECRET") or secrets.token_hex(32)
 ALGO = "HS256"
 bearer = HTTPBearer(auto_error=False)
 

@@ -22,7 +22,7 @@ export default function Landing() {
           <div>
             <p className="eyebrow">AI furniture design → CNC production</p>
             <h1>From a photo to a cut-ready sheet in minutes.</h1>
-            <p className="lead">FormForge turns reference photos and prompts into parametric furniture models for
+            <p className="lead">Seshat turns reference photos and prompts into parametric furniture models for
               Rhino &amp; Grasshopper, SketchUp and 3ds Max — and exports a 2D DXF plan for every part,
               ready for your CNC router.</p>
             <div className="row gap">

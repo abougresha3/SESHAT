@@ -21,7 +21,7 @@ function Logo() {
         <rect x="23" y="10" width="4" height="16" fill="currentColor" opacity=".8" />
         <rect x="9" y="16" width="14" height="3" fill="var(--accent)" />
       </svg>
-      <span>FormForge<em>AI</em></span>
+      <span>Seshat</span>
     </Link>
   )
 }

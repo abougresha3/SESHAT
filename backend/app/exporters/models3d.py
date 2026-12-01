@@ -83,7 +83,7 @@ def _mini(p: Panel) -> dict:
 
 
 GH_TEMPLATE = '''"""
-FormForge AI - Grasshopper component for: __NAME__
+Seshat - Grasshopper component for: __NAME__
 
 Paste into a GhPython / Python 3 Script component (Rhino 7 or 8).
 Inputs  (add with ZUI '+'):  explode (float, 0..1)   layout (bool)   section (str, optional filter)
@@ -140,12 +140,12 @@ def export_sketchup(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> 
     d = out_dir / "sketchup"
     d.mkdir(parents=True, exist_ok=True)
     lines = [
-        "# FormForge AI - SketchUp Ruby builder",
+        "# Seshat - SketchUp Ruby builder",
         f"# {spec.name}  {spec.width:.0f} x {spec.depth:.0f} x {spec.height:.0f} mm",
         "# Run: Extensions > Developer > Ruby Console, then:  load 'C:/path/to/this_file.rb'",
         "# Then File > Save As to obtain the .skp file.",
         "model = Sketchup.active_model",
-        f"model.start_operation('FormForge: {spec.name}', true)",
+        f"model.start_operation('Seshat: {spec.name}', true)",
         "ents = model.active_entities",
         f"root = ents.add_group",
         f"root.name = {json.dumps(spec.name)}",
@@ -170,7 +170,7 @@ def export_sketchup(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> 
         lines.append(f"mat_{role} = ff_material(model, 'FF_{role}', {list(_rgb(col))})")
     for p in panels:
         lines.append(f"ff_panel(root, {json.dumps(p.name)}, {p.x}, {p.y}, {p.z}, {p.sx}, {p.sy}, {p.sz}, mat_{p.role})")
-    lines += ["model.commit_operation", "Sketchup.active_model.active_view.zoom_extents", "puts 'FormForge model built.'"]
+    lines += ["model.commit_operation", "Sketchup.active_model.active_view.zoom_extents", "puts 'Seshat model built.'"]
     rb = d / f"{_safe(spec.name)}_sketchup.rb"
     rb.write_text("\n".join(lines) + "\n")
     dae = d / f"{_safe(spec.name)}.dae"
@@ -209,7 +209,7 @@ def _collada(spec: FurnitureSpec, panels: List[Panel]) -> str:
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">'
-        '<asset><contributor><authoring_tool>FormForge AI</authoring_tool></contributor>'
+        '<asset><contributor><authoring_tool>Seshat</authoring_tool></contributor>'
         '<unit name="millimeter" meter="0.001"/><up_axis>Z_UP</up_axis></asset>'
         f'<library_effects>{"".join(eff)}</library_effects>'
         f'<library_materials>{"".join(mats)}</library_materials>'
@@ -223,7 +223,7 @@ def export_3dsmax(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> Li
     d = out_dir / "3dsmax"
     d.mkdir(parents=True, exist_ok=True)
     ms = [
-        "-- FormForge AI - 3ds Max MAXScript builder",
+        "-- Seshat - 3ds Max MAXScript builder",
         f"-- {spec.name}  {spec.width:.0f} x {spec.depth:.0f} x {spec.height:.0f} mm",
         "-- Run: Scripting > Run Script...  (then File > Save As to get the .max file)",
         "units.SystemType = #Millimeters",
@@ -251,7 +251,7 @@ def export_3dsmax(spec: FurnitureSpec, panels: List[Panel], out_dir: Path) -> Li
 
 
 def _obj(spec: FurnitureSpec, panels: List[Panel]):
-    lines = [f"# FormForge AI - {spec.name} (units: mm, Z up)", f"mtllib {_safe(spec.name)}.mtl"]
+    lines = [f"# Seshat - {spec.name} (units: mm, Z up)", f"mtllib {_safe(spec.name)}.mtl"]
     mtl = []
     for role in sorted({p.role for p in panels}):
         r, g, b = (c / 255 for c in _rgb(next(p.color for p in panels if p.role == role)))

@@ -20,7 +20,7 @@ from .db import Design, SessionLocal, User, get_db, init_db
 from .pipeline import build, design_dir, sheet_previews, zip_bundle
 from .spec import FurnitureSpec, FurnitureType
 
-app = FastAPI(title="FormForge AI", version="1.0.0")
+app = FastAPI(title="Seshat", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
