@@ -47,11 +47,10 @@ def _panel_from_dict(d: dict) -> Panel:
                  d.get("outline"))
 
 
-def zip_bundle(design_id: int, what: str) -> bytes:
+def zip_bundle(design_id: int, targets: List[str]) -> bytes:
     root = design_dir(design_id)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        targets = ["rhino", "sketchup", "3dsmax", "cnc"] if what == "all" else [what]
         for t in targets:
             base = root / t
             if not base.exists():

@@ -242,3 +242,17 @@ a.lib-card:hover { transform: translateY(-2px); }
 .adv.one { grid-template-columns: 1fr; }
 label.check { flex-direction: row; align-items: center; color: var(--text); }
 .tracer-empty { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+
+/* downloads */
+.downloads-v2 { display: flex; flex-direction: column; gap: 14px; }
+.dl-all { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; background: linear-gradient(120deg, var(--surface), var(--accent-soft)); }
+.dl-all h3 { margin: 0 0 4px; }
+.dl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.dl-head h3 { margin: 0 0 4px; }
+.dl-head p { margin: 0; max-width: 640px; }
+.dl-group.locked { opacity: .75; }
+.dl-folder h4 { margin: 16px 0 6px; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.file-list { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.file-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 7px 2px; border-bottom: 1px solid var(--line); }
+.fname { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 520px) { .file-list li { grid-template-columns: minmax(0, 1fr) auto; } .file-list li .muted { display: none; } }

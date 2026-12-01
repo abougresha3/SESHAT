@@ -32,7 +32,15 @@ export async function api(path, { method = 'GET', body, form, raw } = {}) {
 }
 
 export async function downloadBundle(designId, what, filename) {
-  const res = await api(`/designs/${designId}/download/${what}`, { raw: true })
+  return saveFrom(`/designs/${designId}/download/${what}`, filename)
+}
+
+export async function downloadFile(designId, path, filename) {
+  return saveFrom(`/designs/${designId}/file/${path.split('/').map(encodeURIComponent).join('/')}`, filename)
+}
+
+async function saveFrom(apiPath, filename) {
+  const res = await api(apiPath, { raw: true })
   const blob = await res.blob()
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -49,5 +57,7 @@ export const FORMAT_INFO = {
   sketchup: { label: 'SketchUp', files: '.rb builder · .dae', short: 'SketchUp' },
   '3dsmax': { label: '3ds Max', files: '.ms MAXScript · .obj', short: '3ds Max' },
 }
+
+export const formatBytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`)
 
 export const prettyType = (t) => (t || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())

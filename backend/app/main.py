@@ -320,19 +320,86 @@ def reference(design_id: int, user: User = Depends(current_user), db: Session = 
     return FileResponse(d.reference_image)
 
 
+BUNDLES = ("rhino", "sketchup", "3dsmax", "cnc")
+FILE_LABELS = {".3dm": "Rhino model", ".py": "Grasshopper component", ".rb": "SketchUp builder script",
+               ".dae": "SketchUp / Collada model", ".ms": "3ds Max builder script", ".obj": "OBJ mesh",
+               ".mtl": "OBJ materials", ".dxf": "CNC DXF", ".svg": "Sheet preview", ".csv": "Cut list",
+               ".json": "Parametric spec"}
+
+
+def _allowed(plan: dict, bundle: str) -> bool:
+    return plan["cnc_dxf"] if bundle == "cnc" else bundle in plan["formats"]
+
+
+def _ensure_files(db: Session, d: Design, plan: dict, bundles) -> None:
+    """Make sure the requested bundles exist on disk. Formats included in the plan but not ticked
+    when the design was created (or wiped by a host restart) are generated on demand."""
+    root = design_dir(d.id)
+    wanted = [b for b in bundles if b != "cnc"]
+    missing = [b for b in bundles if not (root / b).exists() or not any((root / b).rglob("*.*"))]
+    if not missing:
+        return
+    formats = sorted(set(d.formats) | set(wanted))
+    build(FurnitureSpec(**d.spec), d.id, formats)
+    if formats != sorted(d.formats):
+        d.formats = formats
+        db.commit()
+
+
+@app.get("/api/designs/{design_id}/files")
+def list_files(design_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Every downloadable file of a design, grouped by bundle, with plan locks."""
+    d = _own(db, design_id, user)
+    plan = billing.plan_of(user)
+    unlocked = [b for b in BUNDLES if _allowed(plan, b)]
+    _ensure_files(db, d, plan, unlocked)
+    root = design_dir(d.id)
+    groups = []
+    for b in BUNDLES:
+        files = []
+        if _allowed(plan, b) and (root / b).exists():
+            for f in sorted((root / b).rglob("*")):
+                if f.is_file():
+                    rel = f.relative_to(root).as_posix()
+                    files.append({"path": rel, "name": f.name, "size": f.stat().st_size,
+                                  "label": FILE_LABELS.get(f.suffix.lower(), f.suffix.upper().lstrip(".")),
+                                  "folder": f.parent.relative_to(root).as_posix()})
+        groups.append({"bundle": b, "locked": not _allowed(plan, b), "files": files})
+    return {"groups": groups, "spec": "spec.json" if (root / "spec.json").exists() else None}
+
+
+@app.get("/api/designs/{design_id}/file/{path:path}")
+def download_file(design_id: int, path: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    d = _own(db, design_id, user)
+    plan = billing.plan_of(user)
+    root = design_dir(d.id).resolve()
+    target = (root / path).resolve()
+    if root not in target.parents:
+        raise HTTPException(400, "Invalid file path")
+    bundle = target.relative_to(root).parts[0]
+    if target.name.startswith("reference."):
+        raise HTTPException(404, "File not found")
+    if bundle in BUNDLES:
+        if not _allowed(plan, bundle):
+            raise HTTPException(402, f"{bundle} files are not included in your plan. Upgrade to unlock.")
+        _ensure_files(db, d, plan, [bundle])
+    if not target.is_file():
+        raise HTTPException(404, "File not found")
+    return FileResponse(target, filename=target.name)
+
+
 @app.get("/api/designs/{design_id}/download/{what}")
 def download(design_id: int, what: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     d = _own(db, design_id, user)
     plan = billing.plan_of(user)
-    if what not in ("rhino", "sketchup", "3dsmax", "cnc", "all"):
+    if what not in BUNDLES + ("all",):
         raise HTTPException(400, "Unknown bundle")
-    if what in ("rhino", "sketchup", "3dsmax") and what not in plan["formats"]:
-        raise HTTPException(402, f"{what} export requires an upgrade")
-    if what in ("cnc", "all") and not plan["cnc_dxf"]:
-        raise HTTPException(402, "CNC DXF files are available on Pro and Studio plans")
-    if what in ("rhino", "sketchup", "3dsmax") and what not in d.formats:
-        raise HTTPException(404, f"This design was not generated with {what} output. Re-generate it to add it.")
-    data = zip_bundle(d.id, what)
+    targets = [b for b in BUNDLES if _allowed(plan, b)] if what == "all" else [what]
+    if what != "all" and not _allowed(plan, what):
+        raise HTTPException(402, "CNC DXF files are available on Pro and Studio plans" if what == "cnc"
+                            else f"{what} export requires an upgrade")
+    _ensure_files(db, d, plan, targets)
+    data = zip_bundle(d.id, targets)
     fname = re.sub(r"[^A-Za-z0-9_-]+", "_", d.name) + f"_{what}.zip"
     return Response(data, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{fname}"'})

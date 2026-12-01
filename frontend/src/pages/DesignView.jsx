@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { FORMAT_INFO, api, downloadBundle, prettyType } from '../api.js'
+import { FORMAT_INFO, api, downloadBundle, downloadFile, formatBytes, prettyType } from '../api.js'
 import { useAuth } from '../App.jsx'
 import Viewer3D from '../components/Viewer3D.jsx'
 import PartSVG, { HoleLegend } from '../components/PartSVG.jsx'
@@ -31,10 +31,6 @@ export default function DesignView() {
 
   const owner = d.is_owner
   const ent = user?.entitlements
-  const dl = async (what) => {
-    setMsg('')
-    try { await downloadBundle(d.id, what, `${d.name.replace(/\W+/g, '_')}_${what}.zip`) } catch (e) { setMsg(e.message) }
-  }
   const selected = sel != null ? d.panels[sel] : null
 
   return (
@@ -46,6 +42,7 @@ export default function DesignView() {
           <p className="muted">{d.spec.description}</p>
         </div>
         <div className="row gap">
+          {owner && <button className="btn" onClick={() => { setTab('downloads'); setTimeout(() => document.querySelector('.tabs')?.scrollIntoView({ behavior: 'smooth' }), 50) }}>⬇ Download files</button>}
           {d.is_template || !owner ? (
             <Link className="btn" to={user ? `/studio?template=${d.id}` : '/register'}>Remix this design</Link>
           ) : (
@@ -142,32 +139,10 @@ export default function DesignView() {
       )}
 
       {tab === 'downloads' && (
-        <div className="grid downloads">
-          {!user && <div className="card"><p>Log in to download files.</p><Link className="btn" to="/login">Log in</Link></div>}
-          {user && d.is_template && <div className="card"><p>Library templates are downloadable after you remix them into your own studio.</p>
-            <Link className="btn" to={`/studio?template=${d.id}`}>Remix to download</Link></div>}
-          {user && !d.is_template && owner && (
-            <>
-              {Object.entries(FORMAT_INFO).map(([k, info]) => {
-                const included = d.formats.includes(k)
-                const allowedFmt = ent?.formats.includes(k)
-                return (
-                  <div className="card dl" key={k}>
-                    <h4>{info.label}</h4><p className="muted small">{info.files}</p>
-                    {!allowedFmt ? <Link className="btn ghost" to="/pricing">Upgrade to unlock</Link>
-                      : !included ? <span className="muted small">Not generated — enable it in “Edit parameters” and regenerate.</span>
-                        : <button className="btn" onClick={() => dl(k)}>Download .zip</button>}
-                  </div>
-                )
-              })}
-              <div className="card dl">
-                <h4>CNC package</h4><p className="muted small">DXF per part (CUT / DRILL / POCKET layers), nested sheets, front-side-top drawings, cut list CSV</p>
-                {ent?.cnc_dxf ? <button className="btn" onClick={() => dl('cnc')}>Download .zip</button> : <Link className="btn ghost" to="/pricing">Upgrade to unlock</Link>}
-              </div>
-              {ent?.cnc_dxf && <div className="card dl"><h4>Everything</h4><p className="muted small">All CAD formats + CNC + spec.json</p><button className="btn" onClick={() => dl('all')}>Download all</button></div>}
-            </>
-          )}
-        </div>
+        !user ? <div className="card"><p>Log in to download files.</p><Link className="btn" to="/login">Log in</Link></div>
+          : !owner ? <div className="card"><p>Library templates can be downloaded once you remix them into your own studio — it takes one click and doesn't use a design credit.</p>
+            <Link className="btn" to={`/studio?template=${d.id}`}>Remix to download</Link></div>
+            : <Downloads d={d} ent={ent} onChange={setD} />
       )}
 
       {tab === 'edit' && (
@@ -249,6 +224,91 @@ function SpecEditor({ d, onSaved, ent }) {
       </div>
       {err && <div className="alert error">{err} {err.includes('Pro') && <Link to="/pricing">Upgrade</Link>}</div>}
       <button className="btn lg" disabled={busy} onClick={save}>{busy ? 'Regenerating…' : 'Regenerate model & CNC files'}</button>
+    </div>
+  )
+}
+
+const BUNDLE_INFO = {
+  rhino: { title: 'Rhino + Grasshopper', hint: 'Open the .3dm in Rhino 7/8. Paste the .py into a GhPython / Python 3 component for the parametric version.' },
+  sketchup: { title: 'SketchUp', hint: 'Import the .dae (File → Import), or run the .rb in the Ruby Console to build named groups, then Save As .skp.' },
+  '3dsmax': { title: '3ds Max', hint: 'Scripting → Run Script… on the .ms (builds named parts in mm, then Save As .max), or import the .obj.' },
+  cnc: { title: 'CNC 2D plans', hint: 'One DXF per part (layers: CUT_OUTSIDE, DRILL_*, POCKET_HINGE), nested sheets, front/side/top drawings and the cut list.' },
+}
+const FOLDER_NAMES = { 'cnc/parts': 'Parts — one DXF per part', 'cnc/sheets': 'Nested sheets (2440 × 1220)', cnc: 'Drawings & cut list' }
+
+function Downloads({ d, ent }) {
+  const [data, setData] = useState(null)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState('')
+  const [open, setOpen] = useState({ cnc: true })
+  const base = d.name.replace(/\W+/g, '_')
+
+  useEffect(() => {
+    setData(null); setErr('')
+    api(`/designs/${d.id}/files`).then(setData).catch((e) => setErr(e.message))
+  }, [d.id, d.stats, d.spec])
+
+  const run = async (key, fn) => {
+    setBusy(key); setErr('')
+    try { await fn() } catch (e) { setErr(e.message) }
+    setBusy('')
+  }
+  if (err && !data) return <div className="alert error">{err}</div>
+  if (!data) return <p className="muted">Preparing your files…</p>
+  const unlocked = data.groups.filter((g) => !g.locked)
+
+  return (
+    <div className="downloads-v2">
+      <div className="card dl-all">
+        <div>
+          <h3>Download everything</h3>
+          <p className="muted small">{unlocked.map((g) => BUNDLE_INFO[g.bundle].title).join(' · ')} — {unlocked.reduce((n, g) => n + g.files.length, 0)} files in one .zip</p>
+        </div>
+        <button className="btn lg" disabled={!!busy} onClick={() => run('all', () => downloadBundle(d.id, 'all', `${base}_all.zip`))}>
+          {busy === 'all' ? 'Preparing…' : '⬇ Download all (.zip)'}</button>
+      </div>
+      {err && <div className="alert error">{err}</div>}
+      {data.groups.map((g) => {
+        const info = BUNDLE_INFO[g.bundle]
+        const folders = {}
+        g.files.forEach((f) => { (folders[f.folder] ||= []).push(f) })
+        return (
+          <div className={`card dl-group ${g.locked ? 'locked' : ''}`} key={g.bundle}>
+            <div className="dl-head">
+              <div>
+                <h3>{info.title}</h3>
+                <p className="muted small">{info.hint}</p>
+              </div>
+              {g.locked ? <Link className="btn ghost" to="/pricing">Upgrade to unlock</Link> : (
+                <div className="row gap">
+                  <button className="btn ghost sm" onClick={() => setOpen({ ...open, [g.bundle]: !open[g.bundle] })}>
+                    {open[g.bundle] ? 'Hide files' : `Show ${g.files.length} files`}</button>
+                  <button className="btn sm" disabled={!!busy} onClick={() => run(g.bundle, () => downloadBundle(d.id, g.bundle, `${base}_${g.bundle}.zip`))}>
+                    {busy === g.bundle ? 'Preparing…' : '⬇ .zip'}</button>
+                </div>
+              )}
+            </div>
+            {!g.locked && open[g.bundle] && Object.entries(folders).map(([folder, files]) => (
+              <div key={folder} className="dl-folder">
+                {Object.keys(folders).length > 1 && <h4>{FOLDER_NAMES[folder] || folder}</h4>}
+                <ul className="file-list">
+                  {files.map((f) => (
+                    <li key={f.path}>
+                      <span className="fname" title={f.name}>{f.name}</span>
+                      <span className="muted small">{f.label} · {formatBytes(f.size)}</span>
+                      <button className="btn ghost sm" disabled={busy === f.path} onClick={() => run(f.path, () => downloadFile(d.id, f.path, f.name))}>
+                        {busy === f.path ? '…' : '⬇'}</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )
+      })}
+      {data.spec && (
+        <p className="small muted">Parametric spec (re-generate this exact design later): <button className="link-btn" onClick={() => run('spec', () => downloadFile(d.id, 'spec.json', `${base}_spec.json`))}>spec.json</button></p>
+      )}
     </div>
   )
 }
