@@ -1,0 +1,1273 @@
+<title>Seshat</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday-work: a maker's tool that feels like a well-run joinery workshop
+   IDEA the piece goes from photo to plywood: the cut sheet is the hero object
+   PICTURE the live 3D piece and its traced rib on the user's own photo
+   COLOUR warm paper ground, walnut ink, sawdust panels, cutting-laser orange accent
+   TYPE Fraunces display + Inter text
+   LAYOUT tool-first: header, then the working view; phone stacks title, picture, controls */
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f3ec,#1a1612);--surface:light-dark(#fffdf9,#231e19);--surface2:light-dark(#f0e9dd,#2d2620);
+--ink:light-dark(#2b2118,#f1e9de);--muted:light-dark(#76685a,#a8998a);--line:light-dark(#e3d8c7,#3a3129);
+--accent:light-dark(#d9632b,#ee7a40);--accent-soft:light-dark(#fbe6da,#3b2619);--ok:light-dark(#2e7d4f,#5fbf86);--err:light-dark(#b3261e,#ff8a80);
+--blue:#1f8fff;--shadow:0 1px 2px rgba(60,40,20,.06),0 8px 24px rgba(60,40,20,.07)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3,.logo,.price b,.big{font-family:Fraunces,Georgia,serif;letter-spacing:-.01em}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.1;margin:.15em 0 .3em}
+h2{font-size:clamp(21px,2.6vw,27px);margin:0 0 .6em}
+h3{font-size:18px;margin:0 0 .5em}
+h4{margin:1em 0 .4em;font-size:14px}
+a{color:var(--accent)}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.page{padding-block:24px 64px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{justify-content:space-between}
+.eyebrow{font-size:13px;font-weight:600;color:var(--accent);margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:10px;padding:9px 16px;font:600 14px Inter,sans-serif;cursor:pointer;text-decoration:none;min-height:40px}
+.btn:hover{filter:brightness(1.06)}.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}.btn.ghost:hover{background:var(--surface2)}
+.btn.sm{padding:5px 11px;font-size:13px;min-height:32px}.btn.lg{padding:12px 22px;font-size:15px}.btn.full{width:100%}
+.link{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;padding:2px 4px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow)}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;color:var(--muted)}
+label.row{flex-direction:row;align-items:center}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 11px;width:100%}
+input[type=checkbox],input[type=range]{width:auto;padding:0}
+input[type=color]{height:40px;padding:3px}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+.alert{padding:10px 14px;border-radius:10px;font-size:14px;margin:10px 0}
+.alert.error{background:color-mix(in srgb,var(--err) 13%,transparent);color:var(--err)}
+.alert.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.alert.info{background:var(--accent-soft)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+.logo{display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-size:21px;font-weight:700}
+nav{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:7px 10px;border-radius:8px}
+nav a.on{color:var(--accent);background:var(--accent-soft)}
+.chip-plan{font-size:12px;font-weight:700;background:var(--accent);color:#fff;border-radius:99px;padding:3px 9px}
+@media(max-width:620px){nav a{padding:6px 7px;font-size:14px}.logo span{display:none}}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:36px;align-items:center;padding-block:28px 8px}
+.hero h1{font-size:clamp(34px,5vw,56px);line-height:1.04;letter-spacing:-.02em}
+.lead{font-size:17px;color:var(--muted);max-width:560px}
+.hero-art{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);aspect-ratio:1.15;display:grid;place-items:center;padding:22px}
+.hero-art svg{width:100%;height:100%}
+.sheet-tag{position:absolute;right:-10px;bottom:-16px;width:46%;aspect-ratio:2;background:#efe6d8;border:2px solid #8a7a66;border-radius:6px;overflow:hidden;box-shadow:var(--shadow)}
+.sheet-tag svg{width:100%;height:100%}
+@media(max-width:860px){.hero{grid-template-columns:1fr}.sheet-tag{right:8px}}
+.ticks{display:flex;flex-wrap:wrap;gap:6px;padding:0;list-style:none;margin:18px 0 0}
+.ticks li{background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:3px 11px;font-size:13px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.steps b{color:var(--accent);font-size:13px}.steps p{color:var(--muted);margin:0;font-size:14px}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.steps{grid-template-columns:1fr}}
+.section{padding-top:36px}
+.grid{display:grid;gap:14px}
+.cards{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.lib{display:flex;flex-direction:column;gap:8px;padding:12px;color:var(--ink);text-decoration:none}
+.thumb{background:var(--surface2);border-radius:10px;aspect-ratio:4/3;display:grid;place-items:center;padding:10px}
+.thumb svg{width:100%;height:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{background:var(--surface2);border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:5px 11px;font:13px Inter;cursor:pointer}
+.chip.on,.chip:hover{background:var(--accent-soft);border-color:var(--accent)}
+.studio{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:16px}
+@media(max-width:1000px){.studio{grid-template-columns:1fr}}
+.drop{border:2px dashed var(--line);border-radius:12px;min-height:210px;display:grid;place-items:center;text-align:center;cursor:pointer;padding:14px;margin-bottom:8px;background:var(--bg)}
+.drop:hover{border-color:var(--accent)}.drop img{max-height:280px;border-radius:8px}
+.adv{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:8px}
+.fmt{flex-direction:row;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);margin-bottom:8px;position:relative;cursor:pointer}
+.fmt div{display:flex;flex-direction:column}.fmt.on{border-color:var(--accent);background:var(--accent-soft)}.fmt.locked{opacity:.6;cursor:not-allowed}
+.lock{position:absolute;right:10px;font-size:11px;font-weight:700;background:var(--accent);color:#fff;border-radius:99px;padding:2px 8px}
+.usage{display:flex;flex-direction:column;gap:6px;min-width:250px;font-size:14px;padding:12px 16px}
+.bar{height:6px;background:var(--surface2);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.progress{display:flex;gap:10px;align-items:center}
+.spin{width:18px;height:18px;border:3px solid var(--accent-soft);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:14px;margin:14px 0 20px;align-items:start}
+@media(max-width:960px){.dgrid{grid-template-columns:1fr}}
+.vcard{padding:0;overflow:hidden}
+.viewer{width:100%;height:440px;background:linear-gradient(180deg,var(--surface2),var(--surface));touch-action:none}
+@media(max-width:600px){.viewer{height:340px}}
+.vbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;border-top:1px solid var(--line)}
+.vbar label{flex-direction:row;align-items:center}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:0;font-size:14px}dt{color:var(--muted)}dd{margin:0}
+.swatch{height:10px;border-radius:99px;margin:12px 0 4px;border:1px solid var(--line)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:10px 13px;font:600 14px Inter;cursor:pointer;white-space:nowrap}
+.tabs button.on{color:var(--ink);border-color:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted);margin-bottom:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.parts{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.part{display:flex;flex-direction:column;gap:4px;text-align:left;cursor:pointer;padding:11px;color:var(--ink);font:inherit}
+.part.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}.part svg{width:100%;max-height:160px}
+.sheets{grid-template-columns:repeat(auto-fill,minmax(400px,1fr))}@media(max-width:520px){.sheets{grid-template-columns:1fr}}
+.sheets svg{width:100%;height:auto}
+.dl-all{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(120deg,var(--surface),var(--accent-soft))}
+.dl-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.dl-head p{margin:0;max-width:640px}
+.flist{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--line)}
+.flist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line)}
+.fname{font:13px ui-monospace,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:520px){.flist li{grid-template-columns:minmax(0,1fr) auto}.flist li .muted{display:none}}
+.tracer-grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
+@media(max-width:960px){.tracer-grid{grid-template-columns:1fr}}
+.canvas{position:relative;width:100%;border-radius:10px;overflow:hidden;background:var(--surface2);user-select:none}
+.canvas img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.canvas svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.canvas svg.adding{cursor:crosshair}
+.t-box{fill:transparent;stroke:var(--accent);stroke-width:3;stroke-dasharray:10 6;vector-effect:non-scaling-stroke}
+.t-handle{fill:var(--accent);stroke:#fff;stroke-width:2;cursor:nwse-resize}
+.t-band{fill:var(--blue);stroke:#0b5fbf;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
+.t-center{fill:none;stroke:#fff;stroke-width:2;stroke-dasharray:6 5;vector-effect:non-scaling-stroke;pointer-events:none}
+.t-pt{cursor:grab}.t-pt .dot{fill:#fff;stroke:#0b5fbf;stroke-width:3}.t-pt .dot.first{fill:#2e9d57}.t-pt .dot.last{fill:#d9632b}
+.t-pt text,.t-front{font:600 18px Inter,sans-serif;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:3px;pointer-events:none}
+.t-front{fill:var(--accent);stroke:#fff;font-size:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:transparent;border:0;padding:7px 12px;font:600 13px Inter;color:var(--ink);cursor:pointer;min-height:36px}.seg button.on{background:var(--accent);color:#fff}
+.price b{font-size:44px}
+.plan{display:flex;flex-direction:column;position:relative}.plan.feat{border:2px solid var(--accent)}.plan ul{padding-left:18px;flex:1;color:var(--muted)}
+.badge{position:absolute;top:-12px;right:16px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px}
+.pricing{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.bay{display:grid;grid-template-columns:64px repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;padding:8px 0;border-bottom:1px dashed var(--line)}
+@media(max-width:640px){.bay{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.foot{border-top:1px solid var(--line);padding-block:24px;margin-top:30px}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;max-width:min(92vw,520px)}
+</style>
+
+<header class="top"><div class="wrap">
+  <a class="logo" href="#home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="6" width="26" height="4" rx="1" fill="currentColor"/><rect x="5" y="10" width="4" height="16" fill="currentColor" opacity=".8"/><rect x="23" y="10" width="4" height="16" fill="currentColor" opacity=".8"/><rect x="9" y="16" width="14" height="3" fill="var(--accent)"/></svg><span>Seshat</span></a>
+  <nav id="nav"><a href="#studio">Studio</a><a href="#library">Library</a><a href="#pricing">Pricing</a><a href="#account" id="planChip">Account</a></nav>
+</div></header>
+<main id="app"><div class="wrap page muted">Loading Seshat…</div></main>
+<footer class="foot"><div class="wrap row between">
+  <span class="muted small">Seshat · photo + prompt → parametric furniture → Rhino/Grasshopper, SketchUp, 3ds Max and CNC-ready DXF.</span>
+  <span class="muted small" id="engineNote"></span>
+</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+// =====================================================================  utils
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const r2 = (v) => Math.round(v * 100) / 100;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const pretty = (t) => String(t || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const safe = (s) => String(s).replace(/[^A-Za-z0-9]/g, '_');
+const fmtBytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3800) }
+
+// =====================================================================  spec
+const TYPES = ['cabinet', 'sideboard', 'tv_unit', 'nightstand', 'bookshelf', 'wardrobe', 'table', 'coffee_table', 'desk', 'bench', 'bed', 'chair', 'lounge_chair'];
+const CASE = new Set(['cabinet', 'sideboard', 'tv_unit', 'nightstand', 'bookshelf', 'wardrobe']);
+const RIBBABLE = new Set(['chair', 'lounge_chair', 'bench', 'coffee_table', 'table', 'bookshelf']);
+const PRESETS = {
+  lounge: [[.97, .04], [.55, .04], [.16, .05], [.03, .14], [.04, .30], [.14, .40], [.32, .36], [.50, .27], [.64, .30], [.76, .48], [.84, .70], [.86, .88], [.79, .97], [.70, .95]],
+  chair: [[.95, .03], [.40, .03], [.10, .06], [.04, .30], [.08, .52], [.40, .55], [.72, .53], [.82, .72], [.90, .97]],
+  arch: [[.04, .03], [.02, .40], [.10, .93], [.30, .97], [.70, .97], [.90, .93], [.98, .40], [.96, .03]],
+  wave_shelf: [[.5, .02], [.15, .20], [.85, .40], [.15, .60], [.85, .80], [.5, .98]],
+};
+const presetFor = (t) => PRESETS[{ lounge_chair: 'lounge', chair: 'chair', bookshelf: 'wave_shelf' }[t] || 'arch'].map(([y, z]) => ({ y, z }));
+const col = (front, shelves, drawers, width_ratio = 1) => ({ front, shelves, drawers, width_ratio });
+const DEFAULTS = {
+  cabinet: { width: 900, depth: 450, height: 900, base: 'plinth', base_height: 80, columns: [col('doors', 1, 0)] },
+  sideboard: { width: 1800, depth: 450, height: 780, base: 'legs', base_height: 180, columns: [col('doors', 1, 0), col('drawers', 0, 3), col('doors', 1, 0)] },
+  tv_unit: { width: 1800, depth: 400, height: 500, base: 'legs', base_height: 120, columns: [col('drawers', 0, 2), col('open', 1, 0, 1.2), col('drawers', 0, 2)] },
+  nightstand: { width: 500, depth: 400, height: 550, base: 'legs', base_height: 150, columns: [col('drawers', 0, 2)] },
+  bookshelf: { width: 1000, depth: 320, height: 1900, base: 'plinth', base_height: 60, columns: [col('open', 4, 0), col('open', 4, 0)] },
+  wardrobe: { width: 1600, depth: 600, height: 2200, base: 'plinth', base_height: 80, columns: [col('doors', 1, 0), col('doors', 5, 0)] },
+  table: { width: 1800, depth: 900, height: 750, base: 'legs', base_height: 0, top_overhang: 60, columns: [col('open', 0, 0)] },
+  coffee_table: { width: 1100, depth: 600, height: 400, base: 'slab', base_height: 0, columns: [col('open', 1, 0)] },
+  desk: { width: 1400, depth: 700, height: 750, base: 'slab', base_height: 0, top_overhang: 30, columns: [col('open', 0, 0)] },
+  bench: { width: 1200, depth: 380, height: 450, base: 'slab', base_height: 0, top_overhang: 20, columns: [col('open', 0, 0)] },
+  bed: { width: 1600, depth: 2100, height: 1000, base: 'legs', base_height: 300, columns: [col('open', 0, 0)] },
+  chair: { width: 460, depth: 520, height: 800, base: 'slab', base_height: 450, columns: [col('open', 0, 0)] },
+  lounge_chair: { width: 640, depth: 900, height: 820, base: 'none', base_height: 0, construction: 'ribbed', band_width: 90, rib_gap: 24, columns: [col('open', 0, 0)] },
+};
+function defaultSpec(type, over = {}) {
+  const s = {
+    name: `Custom ${pretty(type)}`, furniture_type: type, style: 'modern minimal', description: `A CNC-ready ${pretty(type).toLowerCase()} made from sheet material.`,
+    material: 'Birch plywood', thickness: 18, back_thickness: 6, top_overhang: 0, color: '#c8a27a',
+    construction: 'panel', profile: [], band_width: 80, rib_gap: 25, ref_box: null, ref_flip: false,
+    ...structuredClone(DEFAULTS[type]),
+  };
+  for (const [k, v] of Object.entries(over)) if (v !== undefined && v !== null && v !== '') s[k] = v;
+  return normalizeSpec(s);
+}
+// Validate + clamp anything (AI output, saved data, form input) into a buildable spec.
+function normalizeSpec(raw) {
+  const r = raw || {};
+  const type = TYPES.includes(r.furniture_type) ? r.furniture_type : 'cabinet';
+  const d = DEFAULTS[type];
+  const num = (v, lo, hi, def) => { const n = Number(v); return Number.isFinite(n) ? clamp(n, lo, hi) : def };
+  const hex = /^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#c8a27a';
+  let cols = Array.isArray(r.columns) && r.columns.length ? r.columns.slice(0, 6) : structuredClone(d.columns);
+  cols = cols.map((c) => ({ front: ['open', 'doors', 'drawers'].includes(c?.front) ? c.front : 'open', shelves: Math.round(num(c?.shelves, 0, 12, 0)), drawers: Math.round(num(c?.drawers, 0, 8, 0)), width_ratio: num(c?.width_ratio, .1, 10, 1) }));
+  const prof = Array.isArray(r.profile) ? r.profile.slice(0, 40).map((p) => ({ y: num(p?.y, 0, 1, .5), z: num(p?.z, 0, 1, .5) })) : [];
+  const rb = r.ref_box && typeof r.ref_box === 'object' ? { x: num(r.ref_box.x, 0, .95, .15), y: num(r.ref_box.y, 0, .95, .15), w: num(r.ref_box.w, .03, 1, .7), h: num(r.ref_box.h, .03, 1, .7) } : null;
+  return {
+    name: String(r.name || `Custom ${pretty(type)}`).slice(0, 80), furniture_type: type, style: String(r.style || 'modern minimal').slice(0, 120),
+    description: String(r.description || '').slice(0, 300), width: num(r.width, 200, 4000, d.width), depth: num(r.depth, 150, 2500, d.depth), height: num(r.height, 150, 2800, d.height),
+    material: String(r.material || 'Birch plywood').slice(0, 60), thickness: num(r.thickness, 9, 40, 18), back_thickness: num(r.back_thickness, 3, 18, 6),
+    base: ['none', 'plinth', 'legs', 'slab'].includes(r.base) ? r.base : d.base, base_height: num(r.base_height, 0, 600, d.base_height), top_overhang: num(r.top_overhang, 0, 300, d.top_overhang || 0),
+    columns: cols, color: hex, construction: r.construction === 'ribbed' || type === 'lounge_chair' ? 'ribbed' : 'panel', profile: prof,
+    band_width: num(r.band_width, 30, 300, 80), rib_gap: num(r.rib_gap, 3, 300, 25), ref_box: rb, ref_flip: !!r.ref_flip,
+  };
+}
+
+// =====================================================================  geometry
+const SHADE = { carcass: 1, top: .92, shelf: 1.06, back: .8, door: 1.1, drawer_front: 1.1, drawer_box: 1.12, base: .7, leg: .7, rail: .88, slat: 1.06, rib: 1 };
+function tint(hex, f) {
+  let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  c = f >= 1 ? c.map((v) => v + (255 - v) * (f - 1) * 1.6) : c.map((v) => v * f);
+  return '#' + c.map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+}
+const signedArea = (p) => p.reduce((a, q, i) => { const n = p[(i + 1) % p.length]; return a + q[0] * n[1] - n[0] * q[1] }, 0) / 2;
+const triCache = new Map();
+function triangulate(pts) {
+  const key = pts.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(';');
+  if (triCache.has(key)) return triCache.get(key);
+  let res = [];
+  if (pts.length === 4) res = [[0, 1, 2], [0, 2, 3]];
+  else {
+    const idx = pts.map((_, i) => i);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const inside = (p, a, b, c) => cross(a, b, p) >= 0 && cross(b, c, p) >= 0 && cross(c, a, p) >= 0;
+    let guard = 0;
+    while (idx.length > 3 && guard++ < pts.length * pts.length) {
+      let found = false;
+      for (let k = 0; k < idx.length; k++) {
+        const i0 = idx[(k - 1 + idx.length) % idx.length], i1 = idx[k], i2 = idx[(k + 1) % idx.length];
+        const a = pts[i0], b = pts[i1], c = pts[i2];
+        if (cross(a, b, c) <= 1e-9) continue;
+        if (idx.some((j) => j !== i0 && j !== i1 && j !== i2 && inside(pts[j], a, b, c))) continue;
+        res.push([i0, i1, i2]); idx.splice(k, 1); found = true; break;
+      }
+      if (!found) break;
+    }
+    for (let k = 1; k < idx.length - 1; k++) res.push([idx[0], idx[k], idx[k + 1]]);
+  }
+  triCache.set(key, res);
+  return res;
+}
+class Panel {
+  constructor(name, role, x, y, z, sx, sy, sz, axis, section) { Object.assign(this, { name, role, x, y, z, sx, sy, sz, axis, section, holes: [], finish: '#c8a27a', outline: null }) }
+  get size() { return [this.sx, this.sy, this.sz] }
+  get thickness() { return this.size[this.axis] }
+  get cutAxes() { return [0, 1, 2].filter((a) => a !== this.axis) }
+  get cutSize() { const s = this.size, [a, b] = this.cutAxes; return [s[a], s[b]] }
+  get color() { return tint(this.finish, SHADE[this.role] ?? 1) }
+  outline2d() { if (this.outline) return this.outline; const [w, h] = this.cutSize; return [[0, 0], [w, 0], [w, h], [0, h]] }
+  mesh() {
+    let pts = this.outline2d();
+    if (signedArea(pts) < 0) pts = pts.slice().reverse();
+    const tris2 = triangulate(pts), [a, b] = this.cutAxes, o = [this.x, this.y, this.z], t = this.thickness, n = pts.length, verts = [];
+    for (const w of [0, t]) for (const [u, v] of pts) { const c = [0, 0, 0]; c[a] = o[a] + u; c[b] = o[b] + v; c[this.axis] = o[this.axis] + w; verts.push(c.map(r2)) }
+    const right = [[0, 1, 2], [1, 2, 0], [2, 0, 1]].some(([p, q, r]) => p === a && q === b && r === this.axis), tris = [];
+    for (const [i, j, k] of tris2) right ? tris.push([n + i, n + j, n + k], [k, j, i]) : tris.push([i, j, k], [n + k, n + j, n + i]);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; right ? tris.push([i, j, n + j], [i, n + j, n + i]) : tris.push([j, i, n + i], [j, n + i, n + j]) }
+    return { verts, tris };
+  }
+}
+class Builder {
+  constructor() { this.panels = []; this.counts = {} }
+  add(name, role, x, y, z, sx, sy, sz, section = 'main') {
+    if (Math.min(sx, sy, sz) <= .5) return null;
+    const s = [sx, sy, sz], axis = s.indexOf(Math.min(...s));
+    this.counts[name] = (this.counts[name] || 0) + 1;
+    const p = new Panel(this.counts[name] === 1 ? name : `${name} ${this.counts[name]}`, role, x, y, z, sx, sy, sz, axis, section);
+    this.panels.push(p); return p;
+  }
+}
+function buildCase(s, b) {
+  const W = s.width, D = s.depth, H = s.height, t = s.thickness, bt = s.back_thickness, gap = 2;
+  const baseH = ['plinth', 'legs'].includes(s.base) ? s.base_height : 0, oh = s.top_overhang;
+  const cw = W - 2 * oh, cx0 = oh, z0 = baseH, sideBottom = s.base === 'slab' ? 0 : z0, ctop = H - t;
+  b.add('Side Left', 'carcass', cx0, 0, sideBottom, t, D, ctop - sideBottom, 'carcass');
+  b.add('Side Right', 'carcass', cx0 + cw - t, 0, sideBottom, t, D, ctop - sideBottom, 'carcass');
+  b.add('Top', 'top', 0, 0, ctop, W, D, t, 'carcass');
+  const ix0 = cx0 + t, ix1 = cx0 + cw - t;
+  b.add('Bottom', 'carcass', ix0, 0, z0, ix1 - ix0, D - bt, t, 'carcass');
+  const bw = ix1 - ix0, bh = ctop - z0, pieces = Math.min(bw, bh) <= 1190 ? 1 : Math.floor(bh / 1190) + 1;
+  for (let k = 0; k < pieces; k++) b.add('Back', 'back', ix0, D - bt, z0 + k * bh / pieces, bw, bt, bh / pieces, 'carcass');
+  if (s.base === 'plinth' && baseH > 0) {
+    b.add('Plinth Front', 'base', ix0, 60, 0, ix1 - ix0, t, baseH, 'base');
+    b.add('Plinth Back', 'base', ix0, D - bt - t - 10, 0, ix1 - ix0, t, baseH, 'base');
+  } else if (s.base === 'legs' && baseH > 0) {
+    const leg = Math.max(50, t * 3);
+    for (const [lx, ly, nm] of [[cx0 + 30, 30, 'Leg FL'], [cx0 + cw - 30 - leg, 30, 'Leg FR'], [cx0 + 30, D - 30 - leg, 'Leg BL'], [cx0 + cw - 30 - leg, D - 30 - leg, 'Leg BR']]) {
+      b.add(nm + ' A', 'leg', lx, ly, 0, leg, t, baseH, 'base');
+      b.add(nm + ' B', 'leg', lx, ly + t, 0, t, leg - t, baseH, 'base');
+    }
+  }
+  const cols = s.columns, n = cols.length, ratio = cols.reduce((a, c) => a + c.width_ratio, 0) || 1, usable = bw - (n - 1) * t;
+  const iz0 = z0 + t, ih = ctop - iz0, shelfD = D - bt - 20;
+  let x = ix0;
+  cols.forEach((c, i) => {
+    const w = usable * c.width_ratio / ratio, sec = `bay${i + 1}`;
+    if (c.front === 'drawers' && c.drawers > 0) {
+      const dn = c.drawers, fh = (ih + t - gap * (dn + 1)) / dn;
+      for (let k = 0; k < dn; k++) {
+        const fz = z0 + gap + k * (fh + gap);
+        b.add(`Drawer Front B${i + 1}`, 'drawer_front', n > 1 ? x - t / 2 + gap : x - t + gap, -t, fz, w + (n > 1 ? t : 2 * t) - 2 * gap, t, fh, sec);
+        const bt2 = Math.max(12, t - 6), boxW = w - 26, boxH = Math.max(60, fh - 40), boxD = Math.min(D - bt - 20, 550), bx0 = x + 13, bz = fz + 15;
+        b.add(`Drawer Side L B${i + 1}`, 'drawer_box', bx0, 0, bz, bt2, boxD, boxH, sec);
+        b.add(`Drawer Side R B${i + 1}`, 'drawer_box', bx0 + boxW - bt2, 0, bz, bt2, boxD, boxH, sec);
+        b.add(`Drawer Back B${i + 1}`, 'drawer_box', bx0 + bt2, boxD - bt2, bz, boxW - 2 * bt2, bt2, boxH, sec);
+        b.add(`Drawer Inner Front B${i + 1}`, 'drawer_box', bx0 + bt2, 0, bz, boxW - 2 * bt2, bt2, boxH, sec);
+        b.add(`Drawer Bottom B${i + 1}`, 'drawer_box', bx0 + bt2, bt2, bz - bt, boxW - 2 * bt2, boxD - 2 * bt2, bt, sec);
+      }
+    } else {
+      for (let k = 0; k < c.shelves; k++) {
+        const sz = iz0 + (k + 1) * ih / (c.shelves + 1) - t / 2;
+        b.add(`Shelf B${i + 1}`, 'shelf', x, c.front === 'open' ? 0 : 20, sz, w, c.front === 'open' ? D - bt : shelfD, t, sec);
+      }
+      if (c.front === 'doors') {
+        let dw = w + (n > 1 ? t : 2 * t);
+        const dx0 = x - (n > 1 && i > 0 ? t / 2 : t);
+        if (n > 1 && (i === n - 1 || i === 0)) dw = w + t * 1.5;
+        const leaves = dw > 600 ? 2 : 1, lw = (dw - gap * (leaves + 1)) / leaves;
+        for (let k = 0; k < leaves; k++) b.add(`Door B${i + 1}`, 'door', dx0 + gap + k * (lw + gap), -t, z0 + gap, lw, t, ctop - z0 - 2 * gap, sec);
+      }
+    }
+    x += w;
+    if (i < n - 1) { b.add('Divider', 'carcass', x, 0, z0 + t, t, D - bt, ctop - z0 - t, 'carcass'); x += t }
+  });
+}
+function buildTable(s, b) {
+  const W = s.width, D = s.depth, H = s.height, t = s.thickness, tt = s.furniture_type === 'table' ? Math.max(t, 25) : t, oh = s.top_overhang, lh = H - tt;
+  b.add('Table Top', 'top', 0, 0, H - tt, W, D, tt, 'top');
+  if (s.base === 'slab') {
+    b.add('Slab Leg Left', 'leg', oh, oh, 0, t, D - 2 * oh, lh, 'base');
+    b.add('Slab Leg Right', 'leg', W - oh - t, oh, 0, t, D - 2 * oh, lh, 'base');
+    b.add('Modesty Panel', 'rail', oh + t, D - oh - t - 40, lh * .45, W - 2 * oh - 2 * t, t, lh * .55, 'base');
+    if (s.furniture_type === 'coffee_table' && s.columns[0]?.shelves) b.add('Lower Shelf', 'shelf', oh + t, oh, 80, W - 2 * oh - 2 * t, D - 2 * oh, t, 'base');
+  } else {
+    const leg = 70, ah = Math.min(100, lh * .2);
+    [[oh, oh], [W - oh - leg, oh], [oh, D - oh - leg], [W - oh - leg, D - oh - leg]].forEach(([lx, ly], k) => {
+      b.add(`Leg ${k + 1} A`, 'leg', lx, ly, 0, leg, t, lh, 'base');
+      b.add(`Leg ${k + 1} B`, 'leg', k % 2 === 0 ? lx : lx + leg - t, ly + t, 0, t, leg - t, lh, 'base');
+    });
+    b.add('Apron Front', 'rail', oh + leg, oh, lh - ah, W - 2 * oh - 2 * leg, t, ah, 'base');
+    b.add('Apron Back', 'rail', oh + leg, D - oh - t, lh - ah, W - 2 * oh - 2 * leg, t, ah, 'base');
+    b.add('Apron Left', 'rail', oh, oh + leg, lh - ah, t, D - 2 * oh - 2 * leg, ah, 'base');
+    b.add('Apron Right', 'rail', W - oh - t, oh + leg, lh - ah, t, D - 2 * oh - 2 * leg, ah, 'base');
+  }
+  if (s.furniture_type === 'desk') {
+    const pw = 400, ph = 140, px = W - oh - t - pw;
+    b.add('Pedestal Shelf', 'shelf', px, oh + 20, H - tt - ph, pw, D - 2 * oh - 80, t, 'pedestal');
+    b.add('Pedestal Side', 'carcass', px - t, oh + 20, H - tt - ph, t, D - 2 * oh - 80, ph, 'pedestal');
+  }
+}
+function buildBench(s, b) {
+  const W = s.width, D = s.depth, H = s.height, t = s.thickness, oh = s.top_overhang;
+  b.add('Seat Upper', 'top', 0, 0, H - t, W, D, t, 'seat'); b.add('Seat Lower', 'top', 0, 0, H - 2 * t, W, D, t, 'seat');
+  b.add('Leg Left', 'leg', oh + 40, 20, 0, t, D - 40, H - 2 * t, 'base'); b.add('Leg Right', 'leg', W - oh - 40 - t, 20, 0, t, D - 40, H - 2 * t, 'base');
+  b.add('Stretcher', 'rail', oh + 40 + t, D / 2 - t / 2, 120, W - 2 * oh - 80 - 2 * t, t, 120, 'base');
+}
+function buildBed(s, b) {
+  const W = s.width, L = s.depth, H = s.height, t = s.thickness, rh = 220, rz = Math.max(s.base_height - rh / 2, 100);
+  b.add('Headboard', 'carcass', 0, L - t, 0, W, t, H, 'head'); b.add('Footboard', 'carcass', 0, 0, 0, W, t, rz + rh + 80, 'foot');
+  b.add('Side Rail Left', 'rail', 0, t, rz, t, L - 2 * t, rh, 'frame'); b.add('Side Rail Right', 'rail', W - t, t, rz, t, L - 2 * t, rh, 'frame');
+  b.add('Centre Rail', 'rail', W / 2 - t / 2, t, rz, t, L - 2 * t, rh - 40, 'frame');
+  const n = Math.floor((L - 2 * t) / 160);
+  for (let k = 0; k < n; k++) b.add('Slat', 'slat', t, t + 40 + k * ((L - 2 * t - 170) / Math.max(n - 1, 1)), rz + rh - 18, W - 2 * t, 90, t, 'slats');
+}
+function buildChair(s, b) {
+  const W = s.width, D = s.depth, H = s.height, t = s.thickness, sh = s.base_height || 450;
+  b.add('Side Frame Left', 'leg', 0, 0, 0, t, D, sh, 'frame'); b.add('Side Frame Right', 'leg', W - t, 0, 0, t, D, sh, 'frame');
+  b.add('Back Post Left', 'leg', 0, D - 60, sh, t, 60, H - sh, 'frame'); b.add('Back Post Right', 'leg', W - t, D - 60, sh, t, 60, H - sh, 'frame');
+  b.add('Seat', 'top', t, 0, sh - t, W - 2 * t, D, t, 'seat'); b.add('Backrest', 'top', t, D - 40, sh + (H - sh) * .45, W - 2 * t, t, (H - sh) * .5, 'back');
+  b.add('Front Stretcher', 'rail', t, 40, 140, W - 2 * t, t, 80, 'frame');
+}
+// ---- curved ribs (identical maths in the tracer, so the overlay is the cut)
+function catmull(points, samples = 10) {
+  if (points.length < 3) return points.slice();
+  const p = [points[0], ...points, points[points.length - 1]], out = [];
+  for (let i = 1; i < p.length - 2; i++) {
+    const [p0, p1, p2, p3] = [p[i - 1], p[i], p[i + 1], p[i + 2]];
+    for (let s = 0; s < samples; s++) {
+      const t = s / samples, t2 = t * t, t3 = t2 * t;
+      out.push([0, 1].map((k) => .5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)));
+    }
+  }
+  out.push(points[points.length - 1]);
+  const clean = [out[0]];
+  for (const q of out.slice(1)) if (Math.hypot(q[0] - clean[clean.length - 1][0], q[1] - clean[clean.length - 1][1]) > 2) clean.push(q);
+  return clean;
+}
+function bandOutline(c, half) {
+  const n = c.length, nr = c.map((_, i) => { const a = c[Math.max(i - 1, 0)], b = c[Math.min(i + 1, n - 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L] });
+  const left = c.map((p, i) => [p[0] + nr[i][0] * half, p[1] + nr[i][1] * half]), right = c.map((p, i) => [p[0] - nr[i][0] * half, p[1] - nr[i][1] * half]);
+  const cap = (p, m) => { const a0 = Math.atan2(m[1], m[0]); return Array.from({ length: 7 }, (_, k) => { const a = a0 - Math.PI * (k + 1) / 8; return [p[0] + Math.cos(a) * half, p[1] + Math.sin(a) * half] }) };
+  return [...left, ...cap(c[n - 1], nr[n - 1]), ...right.reverse(), ...cap(c[0], [-nr[0][0], -nr[0][1]])];
+}
+function ribGeometry(s) {
+  const D = s.depth, H = s.height, band = Math.min(s.band_width, D / 3, H / 3);
+  const prof = s.profile.length >= 3 ? s.profile : presetFor(s.furniture_type);
+  const center = catmull(prof.map((p) => [band / 2 + p.y * (D - band), band / 2 + p.z * (H - band)]), 10);
+  let ol = bandOutline(center, band / 2);
+  if (signedArea(ol) < 0) ol.reverse();
+  return { center, outline: ol, band };
+}
+function buildRibbed(s, b) {
+  const W = s.width, D = s.depth, t = s.thickness;
+  const g = ribGeometry(s), mu = Math.min(...g.outline.map((q) => q[0])), mv = Math.min(...g.outline.map((q) => q[1]));
+  const outline = g.outline.map(([u, v]) => [r2(u - mu), r2(v - mv)]), center = g.center.map(([u, v]) => [u - mu, v - mv]);
+  const ou = Math.max(...outline.map((q) => q[0])), ov = Math.max(...outline.map((q) => q[1]));
+  const holes = [], total = center.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - center[i][0], q[1] - center[i][1]), 0), spacing = Math.max(160, total / 9);
+  let acc = 0, next = Math.max(60, (total % spacing) / 2 + 60);
+  for (let i = 0; i < center.length - 1; i++) {
+    const seg = Math.hypot(center[i + 1][0] - center[i][0], center[i + 1][1] - center[i][1]);
+    while (next <= acc + seg && next < total - 60) {
+      const f = seg ? (next - acc) / seg : 0;
+      holes.push({ x: r2(center[i][0] + (center[i + 1][0] - center[i][0]) * f), y: r2(center[i][1] + (center[i + 1][1] - center[i][1]) * f), diameter: 10, depth: 0, kind: 'rod' });
+      next += spacing;
+    }
+    acc += seg;
+  }
+  const n = Math.max(2, Math.floor((W + s.rib_gap) / (t + s.rib_gap))), pitch = (W - t) / (n - 1);
+  for (let k = 0; k < n; k++) {
+    const p = b.add('Rib', 'rib', r2(k * pitch), (D - ou) / 2, 0, t, ou, ov, 'ribs');
+    if (p) { p.axis = 0; p.outline = outline; p.holes = holes.map((h) => ({ ...h })) }
+  }
+}
+function addJoinery(panels) {
+  const eps = .6, skip = new Set(['back', 'door', 'drawer_front']);
+  for (const A of panels) {
+    if (skip.has(A.role)) continue;
+    const amin = [A.x, A.y, A.z], amax = [A.x + A.sx, A.y + A.sy, A.z + A.sz], ax = A.axis;
+    for (const B of panels) {
+      if (B === A || B.axis === ax || skip.has(B.role)) continue;
+      const bmin = [B.x, B.y, B.z], bmax = [B.x + B.sx, B.y + B.sy, B.z + B.sz];
+      if (!(Math.abs(bmin[ax] - amax[ax]) < eps || Math.abs(bmax[ax] - amin[ax]) < eps)) continue;
+      const others = [0, 1, 2].filter((i) => i !== ax), ov = others.map((i) => [Math.max(amin[i], bmin[i]), Math.min(amax[i], bmax[i])]);
+      if (ov.some((o) => o[1] - o[0] < 1)) continue;
+      const bta = B.axis, run = others.find((i) => i !== bta), centre = (bmin[bta] + bmax[bta]) / 2, [r0, r1] = ov[others.indexOf(run)], len = r1 - r0;
+      if (len < 40) continue;
+      const count = Math.max(2, Math.floor(len / 250) + 1), inset = Math.min(50, len / 4), [ca, cb] = A.cutAxes;
+      for (let k = 0; k < count; k++) {
+        const pos = r0 + inset + k * (len - 2 * inset) / (count - 1), w = []; w[bta] = centre; w[run] = pos;
+        A.holes.push({ x: r2(w[ca] - amin[ca]), y: r2(w[cb] - amin[cb]), diameter: 7, depth: 0, kind: 'confirmat' });
+      }
+    }
+  }
+  for (const P of panels) if (P.role === 'carcass' && P.axis === 0 && P.cutSize[1] > 400) {
+    const [dl, hl] = P.cutSize;
+    for (const yr of [37, dl - 57]) for (let z = 160; z < hl - 160; z += 128) P.holes.push({ x: r2(yr), y: r2(z), diameter: 5, depth: 12, kind: 'shelf_pin' });
+  }
+  for (const P of panels) if (P.role === 'door') { const h = P.cutSize[1]; for (const hz of [100, h - 100]) P.holes.push({ x: 22.5, y: r2(hz), diameter: 35, depth: 13, kind: 'hinge_cup' }) }
+}
+function buildPanels(spec) {
+  const b = new Builder(), ft = spec.furniture_type, ribbed = spec.construction === 'ribbed' || ft === 'lounge_chair';
+  if (ribbed) buildRibbed(spec, b);
+  else if (CASE.has(ft)) buildCase(spec, b);
+  else if (['table', 'coffee_table', 'desk'].includes(ft)) buildTable(spec, b);
+  else if (ft === 'bench') buildBench(spec, b);
+  else if (ft === 'bed') buildBed(spec, b);
+  else buildChair(spec, b);
+  for (const p of b.panels) { p.finish = spec.color;['x', 'y', 'z', 'sx', 'sy', 'sz'].forEach((k) => (p[k] = r2(p[k]))) }
+  if (!ribbed) addJoinery(b.panels);
+  return b.panels;
+}
+
+// =====================================================================  CNC
+const SHEET_W = 2440, SHEET_H = 1220, KERF = 8, MARGIN = 15;
+const HOLE_LAYER = { confirmat: 'DRILL_CONFIRMAT', shelf_pin: 'DRILL_SHELF_PIN', hinge_cup: 'POCKET_HINGE', rod: 'DRILL_ROD' };
+const HOLE_COLOR = { confirmat: '#2f6fdb', shelf_pin: '#2e9d57', hinge_cup: '#b4359b', rod: '#0e8a9a' };
+function nest(panels) {
+  const placed = [], byT = {}; let sheetIndex = 0;
+  for (const p of panels) (byT[p.thickness] ||= []).push(p);
+  const uw = SHEET_W - 2 * MARGIN, uh = SHEET_H - 2 * MARGIN;
+  const per = (w, h) => (w > uw || h > uh ? 0 : Math.floor((uw + KERF) / (w + KERF)) * Math.floor((uh + KERF) / (h + KERF)));
+  for (const t of Object.keys(byT).map(Number).sort((a, b) => b - a)) {
+    const items = byT[t].slice().sort((a, b) => b.cutSize[0] * b.cutSize[1] - a.cutSize[0] * a.cutSize[1]), sheets = [];
+    for (const p of items) {
+      const [cw, ch] = p.cutSize, A = [per(cw, ch), cw >= ch ? 1 : 0], B = [per(ch, cw), ch > cw ? 1 : 0];
+      const rot = B[0] > A[0] || (B[0] === A[0] && B[1] > A[1]), w = rot ? ch : cw, h = rot ? cw : ch;
+      let done = false;
+      for (const s of sheets) {
+        for (const row of s.rows) if (h <= row.h + .01 && row.x + w <= SHEET_W - MARGIN) { placed.push({ p, sheet: s.index, x: row.x, y: row.y, rot }); row.x += w + KERF; done = true; break }
+        if (done) break;
+        if (s.used + h <= SHEET_H - MARGIN) { s.rows.push({ y: s.used, h, x: MARGIN + w + KERF }); placed.push({ p, sheet: s.index, x: MARGIN, y: s.used, rot }); s.used += h + KERF; done = true; break }
+      }
+      if (!done) { const s = { index: sheetIndex++, rows: [{ y: MARGIN, h, x: MARGIN + w + KERF }], used: MARGIN + h + KERF, t }; sheets.push(s); placed.push({ p, sheet: s.index, x: MARGIN, y: MARGIN, rot }) }
+    }
+  }
+  return { placed, count: sheetIndex };
+}
+const localPts = (p, rot) => p.outline2d().map(([u, v]) => (rot ? [v, p.cutSize[0] - u] : [u, v]));
+const holePos = (p, h, rot) => (rot ? [h.y, p.cutSize[0] - h.x] : [h.x, h.y]);
+function labelAt(p, rot) { if (p.outline && p.holes.length) { const h = p.holes[p.holes.length >> 1]; return rot ? [h.y, p.cutSize[0] - h.x] : [h.x, h.y + 25] } const [w, h] = p.cutSize; return rot ? [h / 2, w / 2] : [w / 2, h / 2] }
+class DXF {
+  constructor() { this.e = [] }
+  poly(pts, layer) { this.e.push(`0\nPOLYLINE\n8\n${layer}\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0`); for (const [x, y] of pts) this.e.push(`0\nVERTEX\n8\n${layer}\n10\n${x.toFixed(3)}\n20\n${y.toFixed(3)}\n30\n0`); this.e.push(`0\nSEQEND\n8\n${layer}`) }
+  circle(x, y, r, layer) { this.e.push(`0\nCIRCLE\n8\n${layer}\n10\n${x.toFixed(3)}\n20\n${y.toFixed(3)}\n30\n0\n40\n${r.toFixed(3)}`) }
+  line(x1, y1, x2, y2, layer) { this.e.push(`0\nLINE\n8\n${layer}\n10\n${x1.toFixed(3)}\n20\n${y1.toFixed(3)}\n30\n0\n11\n${x2.toFixed(3)}\n21\n${y2.toFixed(3)}\n31\n0`) }
+  text(x, y, h, s, layer, centre = true) { const t = String(s).replace(/[\r\n]/g, ' '); this.e.push(centre ? `0\nTEXT\n8\n${layer}\n10\n${x.toFixed(3)}\n20\n${y.toFixed(3)}\n30\n0\n40\n${h}\n1\n${t}\n72\n1\n73\n2\n11\n${x.toFixed(3)}\n21\n${y.toFixed(3)}\n31\n0` : `0\nTEXT\n8\n${layer}\n10\n${x.toFixed(3)}\n20\n${y.toFixed(3)}\n30\n0\n40\n${h}\n1\n${t}`) }
+  dim(x1, y1, x2, y2, off, layer = 'DIM') { // simple drafted dimension: extension lines, dimension line, value
+    const horiz = Math.abs(y2 - y1) < 1e-6, L = horiz ? Math.abs(x2 - x1) : Math.abs(y2 - y1);
+    if (horiz) { const y = y1 + off; this.line(x1, y1, x1, y, layer); this.line(x2, y2, x2, y, layer); this.line(x1, y, x2, y, layer); this.text((x1 + x2) / 2, y + (off < 0 ? -14 : 14), 12, `${Math.round(L)}`, layer) }
+    else { const x = x1 + off; this.line(x1, y1, x, y1, layer); this.line(x2, y2, x, y2, layer); this.line(x, y1, x, y2, layer); this.text(x + (off < 0 ? -26 : 26), (y1 + y2) / 2, 12, `${Math.round(L)}`, layer) }
+  }
+  toString() {
+    const layers = [['CUT_OUTSIDE', 1], ['DRILL_CONFIRMAT', 5], ['DRILL_SHELF_PIN', 3], ['POCKET_HINGE', 6], ['DRILL_ROD', 4], ['LABEL', 7], ['SHEET', 8], ['DIM', 2]];
+    return ['0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n4\n0\nENDSEC',
+      '0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLTYPE\n70\n1\n0\nLTYPE\n2\nCONTINUOUS\n70\n0\n3\nSolid line\n72\n65\n73\n0\n40\n0.0\n0\nENDTAB',
+      `0\nTABLE\n2\nLAYER\n70\n${layers.length}`, ...layers.map(([n, c]) => `0\nLAYER\n2\n${n}\n70\n0\n62\n${c}\n6\nCONTINUOUS`), '0\nENDTAB\n0\nENDSEC',
+      '0\nSECTION\n2\nENTITIES', ...this.e, '0\nENDSEC\n0\nEOF', ''].join('\n');
+  }
+}
+function drawPart(d, p, ox, oy, rot, label = true) {
+  d.poly(localPts(p, rot).map(([u, v]) => [ox + u, oy + v]), 'CUT_OUTSIDE');
+  for (const h of p.holes) { const [hx, hy] = holePos(p, h, rot); d.circle(ox + hx, oy + hy, h.diameter / 2, HOLE_LAYER[h.kind] || 'DRILL_CONFIRMAT') }
+  if (label) { const [lx, ly] = labelAt(p, rot), [w, h] = p.cutSize; d.text(ox + lx, oy + ly, p.outline ? 12 : clamp(Math.min(w, h) / 8, 6, 25), `${p.name} ${w.toFixed(0)}x${h.toFixed(0)}x${p.thickness.toFixed(0)}`, 'LABEL') }
+}
+function partDXF(p) { const d = new DXF(); drawPart(d, p, 0, 0, false); const [w, h] = p.cutSize; d.dim(0, 0, w, 0, -40); d.dim(0, 0, 0, h, -40); return d.toString() }
+function sheetDXF(placed, s) {
+  const d = new DXF(), items = placed.filter((q) => q.sheet === s);
+  d.poly([[0, 0], [SHEET_W, 0], [SHEET_W, SHEET_H], [0, SHEET_H]], 'SHEET');
+  d.text(10, SHEET_H + 15, 20, `SHEET ${s + 1}  ${SHEET_W}x${SHEET_H}x${items[0]?.p.thickness ?? 0}`, 'LABEL', false);
+  for (const q of items) drawPart(d, q.p, q.x, q.y, q.rot);
+  return d.toString();
+}
+function drawingsDXF(spec, panels) {
+  const d = new DXF(), gap = Math.max(spec.width, spec.depth) * .4 + 200;
+  const views = [['FRONT VIEW', (p) => [p.x, p.z, p.sx, p.sz], [0, 0], [spec.width, spec.height], [0, 2]], ['SIDE VIEW', (p) => [p.y, p.z, p.sy, p.sz], [spec.width + gap, 0], [spec.depth, spec.height], [1, 2]], ['TOP VIEW', (p) => [p.x, p.y, p.sx, p.sy], [0, spec.height + gap], [spec.width, spec.depth], [0, 1]]];
+  for (const [title, proj, [ox, oy], [vw, vh], plane] of views) {
+    for (const p of panels) {
+      const [a, b, w, h] = proj(p);
+      if (p.outline && p.cutAxes[0] === plane[0] && p.cutAxes[1] === plane[1]) d.poly(p.outline2d().map(([u, v]) => [ox + a + u, oy + b + v]), 'CUT_OUTSIDE');
+      else d.poly([[ox + a, oy + b], [ox + a + w, oy + b], [ox + a + w, oy + b + h], [ox + a, oy + b + h]], p.role === 'back' ? 'SHEET' : 'CUT_OUTSIDE');
+    }
+    d.text(ox, oy - 120, 30, title, 'LABEL', false); d.dim(ox, oy, ox + vw, oy, -60); d.dim(ox, oy, ox, oy + vh, -60);
+  }
+  d.text(0, -260, 35, `${spec.name} | ${spec.width} x ${spec.depth} x ${spec.height} mm | ${spec.material}`, 'LABEL', false);
+  return d.toString();
+}
+const sheetColor = (s) => getComputedStyle(document.body).getPropertyValue(s).trim();
+function sheetSVG(placed, s) {
+  const items = placed.filter((q) => q.sheet === s);
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 ${SHEET_W + 20} ${SHEET_H + 20}"><rect width="${SHEET_W}" height="${SHEET_H}" fill="#efe6d8" stroke="#8a7a66" stroke-width="3"/>`;
+  for (const q of items) {
+    out += `<polygon points="${localPts(q.p, q.rot).map(([u, v]) => `${(q.x + u).toFixed(1)},${(SHEET_H - q.y - v).toFixed(1)}`).join(' ')}" fill="${q.p.color}" fill-opacity=".5" stroke="#c0392b" stroke-width="2"/>`;
+    for (const h of q.p.holes) { const [hx, hy] = holePos(q.p, h, q.rot); out += `<circle cx="${(q.x + hx).toFixed(1)}" cy="${(SHEET_H - q.y - hy).toFixed(1)}" r="${h.diameter / 2}" fill="none" stroke="${HOLE_COLOR[h.kind]}" stroke-width="1.5"/>` }
+    const [lx, ly] = labelAt(q.p, q.rot), [w, h] = q.p.cutSize, fs = q.p.outline ? 14 : clamp(Math.min(w, h) / 6, 10, 32);
+    out += `<text x="${(q.x + lx).toFixed(1)}" y="${(SHEET_H - q.y - ly).toFixed(1)}" font-size="${fs.toFixed(0)}" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" fill="#2b2118">${esc(q.p.name)}</text>`;
+  }
+  return out + '</svg>';
+}
+function cutList(spec, panels) {
+  const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const rows = [['#', 'Part', 'Section', 'Role', 'Length (mm)', 'Width (mm)', 'Thickness (mm)', 'Material', 'Holes'].join(',')];
+  panels.forEach((p, i) => rows.push([i + 1, q(p.name), p.section, p.role, p.cutSize[0].toFixed(1), p.cutSize[1].toFixed(1), p.thickness.toFixed(1), q(spec.material), p.holes.length].join(',')));
+  const ribs = panels.filter((p) => p.role === 'rib');
+  if (ribs.length) {
+    const rods = ribs[0].holes.filter((h) => h.kind === 'rod').length, gap = (spec.width - ribs.length * spec.thickness) / Math.max(ribs.length - 1, 1);
+    rows.push('', 'Hardware,Item,,,Length (mm),Qty,,,Note', `,M8 threaded rod,,,${Math.round(spec.width + 20)},${rods},,,"through all ribs, nut + washer each end"`, `,Spacer tube 14/8.5 mm,,,${gap.toFixed(1)},${rods * (ribs.length - 1)},,,between neighbouring ribs`);
+  }
+  return rows.join('\n') + '\n';
+}
+
+// =====================================================================  3D exporters
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const roles = (panels) => [...new Set(panels.map((p) => p.role))].sort();
+const roleColor = (panels, r) => panels.find((p) => p.role === r).color;
+function toOBJ(spec, panels) {
+  const base = safe(spec.name), lines = [`# Seshat - ${spec.name} (units: mm, Z up)`, `mtllib ${base}.mtl`]; let vi = 1;
+  for (const p of panels) {
+    const { verts, tris } = p.mesh(); lines.push(`o ${safe(p.name)}`, `usemtl ${p.role}`);
+    for (const v of verts) lines.push(`v ${v[0]} ${v[1]} ${v[2]}`);
+    for (const t of tris) lines.push(`f ${t[0] + vi} ${t[1] + vi} ${t[2] + vi}`);
+    vi += verts.length;
+  }
+  const mtl = roles(panels).map((r) => { const [a, b, c] = rgb(roleColor(panels, r)).map((v) => (v / 255).toFixed(3)); return `newmtl ${r}\nKd ${a} ${b} ${c}\nKa 0 0 0\n` }).join('\n');
+  return { obj: lines.join('\n') + '\n', mtl };
+}
+function toDAE(spec, panels) {
+  const rs = roles(panels);
+  const fx = rs.map((r) => { const [a, b, c] = rgb(roleColor(panels, r)).map((v) => (v / 255).toFixed(3)); return `<effect id="fx-${r}"><profile_COMMON><technique sid="common"><lambert><diffuse><color>${a} ${b} ${c} 1</color></diffuse></lambert></technique></profile_COMMON></effect>` }).join('');
+  const mats = rs.map((r) => `<material id="mat-${r}" name="${r}"><instance_effect url="#fx-${r}"/></material>`).join('');
+  let geoms = '', nodes = '';
+  panels.forEach((p, i) => {
+    const { verts, tris } = p.mesh(), g = `g${i}`;
+    geoms += `<geometry id="${g}" name="${esc(p.name)}"><mesh><source id="${g}-pos"><float_array id="${g}-arr" count="${verts.length * 3}">${verts.flat().join(' ')}</float_array><technique_common><accessor source="#${g}-arr" count="${verts.length}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source><vertices id="${g}-vtx"><input semantic="POSITION" source="#${g}-pos"/></vertices><triangles material="m" count="${tris.length}"><input semantic="VERTEX" source="#${g}-vtx" offset="0"/><p>${tris.flat().join(' ')}</p></triangles></mesh></geometry>`;
+    nodes += `<node id="n${i}" name="${esc(p.name)}"><instance_geometry url="#${g}"><bind_material><technique_common><instance_material symbol="m" target="#mat-${p.role}"/></technique_common></bind_material></instance_geometry></node>`;
+  });
+  return `<?xml version="1.0" encoding="utf-8"?>\n<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1"><asset><contributor><authoring_tool>Seshat</authoring_tool></contributor><unit name="millimeter" meter="0.001"/><up_axis>Z_UP</up_axis></asset><library_effects>${fx}</library_effects><library_materials>${mats}</library_materials><library_geometries>${geoms}</library_geometries><library_visual_scenes><visual_scene id="scene" name="${esc(spec.name)}">${nodes}</visual_scene></library_visual_scenes><scene><instance_visual_scene url="#scene"/></scene></COLLADA>`;
+}
+function toRB(spec, panels) {
+  const L = ['# Seshat - SketchUp Ruby builder', `# ${spec.name}  ${spec.width} x ${spec.depth} x ${spec.height} mm`, "# Window > Ruby Console, then:  load 'C:/path/to/this_file.rb'   (then File > Save As .skp)",
+    'model = Sketchup.active_model', `model.start_operation(${JSON.stringify('Seshat: ' + spec.name)}, true)`, 'root = model.active_entities.add_group', `root.name = ${JSON.stringify(spec.name)}`,
+    'def ss_material(model, name, rgb)', '  m = model.materials[name] || model.materials.add(name)', '  m.color = Sketchup::Color.new(*rgb)', '  m', 'end',
+    'def ss_part(parent, name, pts, dir, thick, mat)', '  g = parent.entities.add_group', '  g.name = name', '  f = g.entities.add_face(pts.map { |p| Geom::Point3d.new(p[0].mm, p[1].mm, p[2].mm) })',
+    '  f.reverse! if f.normal.dot(Geom::Vector3d.new(*dir)) < 0', '  f.pushpull(thick.mm)', '  g.material = mat', '  g', 'end'];
+  for (const r of roles(panels)) L.push(`mat_${r} = ss_material(model, 'SS_${r}', [${rgb(roleColor(panels, r)).join(', ')}])`);
+  for (const p of panels) { const { verts } = p.mesh(), n = p.outline2d().length, d = [0, 0, 0]; d[p.axis] = 1; L.push(`ss_part(root, ${JSON.stringify(p.name)}, [${verts.slice(0, n).map((v) => `[${v.join(',')}]`).join(',')}], [${d}], ${p.thickness}, mat_${p.role})`) }
+  L.push('model.commit_operation', 'model.active_view.zoom_extents', "puts 'Seshat model built.'");
+  return L.join('\n') + '\n';
+}
+function toMS(spec, panels) {
+  const L = ['-- Seshat - 3ds Max MAXScript builder', `-- ${spec.name}  ${spec.width} x ${spec.depth} x ${spec.height} mm`, '-- Scripting > Run Script...  (then File > Save As .max)', 'units.SystemType = #Millimeters', 'units.DisplayType = #Metric', 'units.MetricType = #Millimeters', 'ssObjs = #()'];
+  for (const r of roles(panels)) { const [a, b, c] = rgb(roleColor(panels, r)); L.push(`mat_${r} = PhysicalMaterial name:"SS_${r}" base_color:(color ${a} ${b} ${c})`) }
+  for (const p of panels) {
+    if (p.outline) { const { verts, tris } = p.mesh(); L.push(`b = mesh name:${JSON.stringify(p.name)} vertices:#(${verts.map((v) => `[${v.join(',')}]`).join(',')}) faces:#(${tris.map((t) => `[${t[0] + 1},${t[1] + 1},${t[2] + 1}]`).join(',')}) material:mat_${p.role}`, 'meshop.autoSmooth b #{1..b.numfaces} 30.0; update b') }
+    else L.push(`b = Box name:${JSON.stringify(p.name)} width:${p.sx} length:${p.sy} height:${p.sz} pos:[${r2(p.x + p.sx / 2)},${r2(p.y + p.sy / 2)},${p.z}] material:mat_${p.role}`);
+    L.push(`setUserProp b "section" "${p.section}"; append ssObjs b`);
+  }
+  L.push(`group ssObjs name:${JSON.stringify(spec.name)}`, 'max zoomext sel all');
+  return L.join('\n') + '\n';
+}
+function toGH(spec, panels) {
+  const data = panels.map((p) => { const o = { n: p.name, s: p.section, b: [p.x, p.y, p.z, p.sx, p.sy, p.sz], a: p.axis, h: p.holes.map((h) => [h.x, h.y, h.diameter]) }; if (p.outline) o.o = p.outline; return o });
+  return `"""
+Seshat - Grasshopper component for: ${spec.name.replace(/"/g, "'")}
+Paste into a GhPython / Python 3 Script component (Rhino 7 or 8). Builds capped solids.
+Inputs (add with ZUI '+'): explode (float 0..1), layout (bool), section (str, optional)
+Outputs: breps, names, cut_curves, holes
+"""
+import Rhino.Geometry as rg
+
+PANELS = ${JSON.stringify(data)}
+
+try:
+    explode
+except NameError:
+    explode = 0.0
+try:
+    layout
+except NameError:
+    layout = False
+try:
+    section
+except NameError:
+    section = None
+
+ex = float(explode or 0.0)
+cx = max(p["b"][0] + p["b"][3] for p in PANELS) / 2.0
+cy = max(p["b"][1] + p["b"][4] for p in PANELS) / 2.0
+cz = max(p["b"][2] + p["b"][5] for p in PANELS) / 2.0
+breps, names, cut_curves, holes = [], [], [], []
+yoff = 0.0
+for p in PANELS:
+    if section and p["s"] != section:
+        continue
+    x, y, z, sx, sy, sz = p["b"]
+    dims = [sx, sy, sz]
+    ax = [i for i in range(3) if i != p["a"]]
+    w, h = dims[ax[0]], dims[ax[1]]
+    outline = p.get("o") or [[0, 0], [w, 0], [w, h], [0, h]]
+    org = [x + ((x + sx / 2.0) - cx) * ex, y + ((y + sy / 2.0) - cy) * ex, z + ((z + sz / 2.0) - cz) * ex]
+    def to3d(u, v):
+        c = [0.0, 0.0, 0.0]
+        c[ax[0]], c[ax[1]], c[p["a"]] = org[ax[0]] + u, org[ax[1]] + v, org[p["a"]]
+        return rg.Point3d(c[0], c[1], c[2])
+    crv = rg.PolylineCurve([to3d(u, v) for u, v in outline + [outline[0]]])
+    vec = [0.0, 0.0, 0.0]
+    vec[p["a"]] = dims[p["a"]]
+    brep = rg.Surface.CreateExtrusion(crv, rg.Vector3d(vec[0], vec[1], vec[2])).ToBrep()
+    breps.append(brep.CapPlanarHoles(0.01) or brep)
+    names.append(p["n"])
+    if layout:
+        ox = cx * 2.0 + 500.0
+        cut_curves.append(rg.PolylineCurve([rg.Point3d(ox + u, yoff + v, 0) for u, v in outline + [outline[0]]]))
+        for hx, hy, d in p["h"]:
+            holes.append(rg.Circle(rg.Point3d(ox + hx, yoff + hy, 0), d / 2.0).ToNurbsCurve())
+        yoff += h + 40.0
+`;
+}
+
+// =====================================================================  design model
+function compute(design) { const panels = buildPanels(design.spec), n = nest(panels); return { panels, nest: n, area: panels.reduce((a, p) => a + p.cutSize[0] * p.cutSize[1], 0) / 1e6 } }
+function files(design, plan) {
+  const s = design.spec, c = design._c || (design._c = compute(design)), base = safe(s.name), out = { rhino: [], sketchup: [], '3dsmax': [], cnc: [] };
+  const add = (b, path, data, label) => out[b].push({ path, name: path.split('/').pop(), data, label, size: new Blob([data]).size });
+  const { obj, mtl } = toOBJ(s, c.panels);
+  if (plan.formats.includes('rhino')) { add('rhino', `rhino/${base}_grasshopper.py`, toGH(s, c.panels), 'Grasshopper component'); add('rhino', `rhino/${base}.obj`, obj, 'Mesh for Rhino (File > Open)'); add('rhino', `rhino/${base}.mtl`, mtl, 'Materials') }
+  if (plan.formats.includes('sketchup')) { add('sketchup', `sketchup/${base}.dae`, toDAE(s, c.panels), 'SketchUp / Collada model'); add('sketchup', `sketchup/${base}_sketchup.rb`, toRB(s, c.panels), 'SketchUp builder script') }
+  if (plan.formats.includes('3dsmax')) { add('3dsmax', `3dsmax/${base}_3dsmax.ms`, toMS(s, c.panels), '3ds Max builder script'); add('3dsmax', `3dsmax/${base}.obj`, obj, 'OBJ mesh'); add('3dsmax', `3dsmax/${base}.mtl`, mtl, 'OBJ materials') }
+  if (plan.cnc) {
+    add('cnc', 'cnc/cut_list.csv', cutList(s, c.panels), 'Cut list'); add('cnc', 'cnc/drawings_front_side_top.dxf', drawingsDXF(s, c.panels), 'Drawings DXF');
+    c.panels.forEach((p, i) => add('cnc', `cnc/parts/${String(i + 1).padStart(2, '0')}_${p.section}_${safe(p.name)}.dxf`, partDXF(p), 'Part DXF'));
+    for (let k = 0; k < c.nest.count; k++) { const t = c.nest.placed.find((q) => q.sheet === k)?.p.thickness ?? 0; add('cnc', `cnc/sheets/sheet_${String(k + 1).padStart(2, '0')}_${t}mm.dxf`, sheetDXF(c.nest.placed, k), 'Sheet DXF'); add('cnc', `cnc/sheets/sheet_${String(k + 1).padStart(2, '0')}.svg`, sheetSVG(c.nest.placed, k), 'Sheet preview') }
+  }
+  return out;
+}
+function thumbSVG(panels) {
+  const k = .5, cs = .7071, proj = (x, y, z) => [x + k * y * cs, -(z + k * y * cs)], polys = [];
+  const shade = (h, f) => '#' + rgb(h).map((v) => clamp(Math.round(v * f), 0, 255).toString(16).padStart(2, '0')).join('');
+  for (const p of panels.filter((q) => q.outline).sort((a, b) => a.x - b.x)) {
+    const [a, b] = p.cutAxes;
+    for (const [w, f] of [[0, .62], [p.thickness, .98]]) polys.push([p.outline2d().map(([u, v]) => { const c = [p.x, p.y, p.z]; c[a] += u; c[b] += v; c[p.axis] += w; return proj(...c) }), shade(p.color, f)]);
+  }
+  for (const p of panels.filter((q) => !q.outline).sort((a, b) => -(a.y + a.sy) + (b.y + b.sy) || a.z - b.z || a.x - b.x)) {
+    const [x0, y0, z0, x1, y1, z1] = [p.x, p.y, p.z, p.x + p.sx, p.y + p.sy, p.z + p.sz];
+    polys.push([[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]].map((q) => proj(...q)), shade(p.color, 1.08)]);
+    polys.push([[[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]].map((q) => proj(...q)), shade(p.color, .78)]);
+    polys.push([[[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]].map((q) => proj(...q)), shade(p.color, .95)]);
+  }
+  const xs = polys.flatMap((q) => q[0].map((v) => v[0])), ys = polys.flatMap((q) => q[0].map((v) => v[1]));
+  const [a, b, c, d] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], pad = Math.max(b - a, d - c) * .06, sw = Math.max(b - a, d - c) / 400;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${a - pad} ${c - pad} ${b - a + 2 * pad} ${d - c + 2 * pad}">${polys.map(([pts, f]) => `<polygon points="${pts.map((v) => v[0].toFixed(1) + ',' + v[1].toFixed(1)).join(' ')}" fill="${f}" stroke="#3b2f25" stroke-width="${sw.toFixed(2)}" stroke-linejoin="round"/>`).join('')}</svg>`;
+}
+function partSVG(p) {
+  const [w, h] = p.cutSize, pad = Math.max(w, h) * .12, sw = Math.max(w, h) / 160;
+  const shape = p.outline ? `<polygon points="${p.outline.map((q) => q.join(',')).join(' ')}"` : `<rect width="${w}" height="${h}"`;
+  return `<svg viewBox="${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}" role="img" aria-label="${esc(p.name)} cut outline"><g transform="translate(0 ${h}) scale(1 -1)">${shape} fill="${p.color}" fill-opacity=".35" stroke="#c0392b" stroke-width="${sw}"/>${p.holes.map((o) => `<circle cx="${o.x}" cy="${o.y}" r="${o.diameter / 2}" fill="none" stroke="${HOLE_COLOR[o.kind]}" stroke-width="${sw * .6}"/>`).join('')}</g><text x="${w / 2}" y="${h + pad * .75}" text-anchor="middle" font-size="${pad * .45}" fill="currentColor">${w.toFixed(0)} mm</text><text x="${-pad * .45}" y="${h / 2}" text-anchor="middle" font-size="${pad * .45}" fill="currentColor" transform="rotate(-90 ${-pad * .45} ${h / 2})">${h.toFixed(0)} mm</text></svg>`;
+}
+
+// =====================================================================  AI (Claude via the viewer's account) + offline parser
+const AI_PROMPT = `You are a senior furniture designer and CNC production engineer. Turn the client's reference photo (if attached) and brief into a parametric specification for furniture built entirely from flat sheet material (plywood / MDF) cut on a 3-axis CNC router. All dimensions are millimetres.
+
+Rules:
+- Use realistic ergonomic sizes (table height 740-760, seat 430-460, sideboard 750-900). If the brief states dimensions, use them exactly; otherwise estimate from the photo's proportions.
+- construction "panel": boxy pieces of flat rectangular boards (cabinets, shelving, beds, most tables/desks). Set profile to [].
+- construction "ribbed": anything sculptural, curved, wavy, slatted, parametric, bentwood-looking or organic (wave lounge chair, curved bench). Many identical plywood ribs are cut to the same curved side silhouette, stacked across the width with air gaps, joined by threaded rods. For ribbed you MUST trace the side silhouette: front of the piece is y=0, back y=1, floor z=0, top z=1, measured inside ref_box. Give 8-20 profile points along the CENTRE LINE of the curved band, in order from one end of the band to the other (e.g. floor runner -> front curl -> seat dip -> backrest -> top curl). Never zig-zag back on yourself.
+- band_width = depth of each rib's curved band in mm (a 3.5 inch slat = 90). rib_gap = air gap between ribs (15-40 typical). Use furniture_type "lounge_chair" for reclined seating.
+- ref_box = tight bounding box of the furniture in the photo as fractions of the image (x,y = top-left; w,h = size), or null without a photo. ref_flip = true if the piece's FRONT faces the RIGHT of the photo.
+- columns describes case furniture bays left to right; tables/beds/chairs use exactly one column.
+- color is the dominant finish as #rrggbb. name reads like a product name.
+
+Return ONLY one JSON object with exactly these keys:
+{"name": string, "furniture_type": one of ${JSON.stringify(TYPES)}, "style": string, "description": string (1-2 sentences),
+ "width": mm, "depth": mm, "height": mm, "material": string, "thickness": mm (usually 18), "back_thickness": mm (usually 6),
+ "base": "none"|"plinth"|"legs"|"slab", "base_height": mm, "top_overhang": mm,
+ "columns": [{"front": "open"|"doors"|"drawers", "shelves": int, "drawers": int, "width_ratio": number}],
+ "color": "#rrggbb", "construction": "panel"|"ribbed", "profile": [{"y": 0-1, "z": 0-1}],
+ "band_width": mm, "rib_gap": mm, "ref_box": {"x":0-1,"y":0-1,"w":0-1,"h":0-1} or null, "ref_flip": boolean}`;
+const KEYWORDS = [['tv_unit', ['tv', 'media', 'console unit']], ['nightstand', ['nightstand', 'bedside', 'night stand']], ['sideboard', ['sideboard', 'credenza', 'buffet', 'dresser']], ['bookshelf', ['bookshelf', 'bookcase', 'shelving', 'shelf']], ['wardrobe', ['wardrobe', 'closet', 'armoire']], ['coffee_table', ['coffee table', 'side table', 'low table']], ['desk', ['desk', 'workstation']], ['table', ['dining', 'table']], ['bench', ['bench']], ['bed', ['bed']], ['lounge_chair', ['lounge', 'recliner', 'chaise', 'armchair', 'easy chair']], ['chair', ['chair', 'stool']], ['cabinet', ['cabinet', 'cupboard', 'storage']]];
+const COLORS = { oak: '#c8a27a', walnut: '#6b4a2f', white: '#f2efe9', black: '#2b2b2b', birch: '#e3cfa8', ash: '#d9c7a5', green: '#5d7a5b', blue: '#4a6a8a', grey: '#9a9a96', gray: '#9a9a96', pine: '#e0c08f', cherry: '#9b4a2e', maple: '#e6cfa3', light: '#dcc39a', natural: '#d6b88a' };
+function heuristicSpec(prompt, hints) {
+  const text = (prompt || '').toLowerCase(), over = {};
+  const type = hints.furniture_type || (KEYWORDS.find(([, w]) => w.some((x) => text.includes(x))) || ['cabinet'])[0];
+  let m = text.match(/(\d{3,4})\s*[x×*]\s*(\d{2,4})\s*[x×*]\s*(\d{2,4})/);
+  if (m) Object.assign(over, { width: +m[1], depth: +m[2], height: +m[3] });
+  for (const [k, re] of [['width', /(\d{3,4})\s*(?:mm)?\s*(?:wide|width)/], ['height', /(\d{3,4})\s*(?:mm)?\s*(?:tall|high|height)/], ['depth', /(\d{2,4})\s*(?:mm)?\s*(?:deep|depth)/]]) { const q = text.match(re); if (q) over[k] = +q[1] }
+  for (const [w, c] of Object.entries(COLORS)) if (text.includes(w)) { over.color = c; over.material = ['oak', 'walnut', 'ash', 'cherry'].includes(w) ? `${pretty(w)} veneered plywood` : 'Birch plywood'; break }
+  const ribWords = ['slat', 'rib', 'wave', 's-curve', 'curve', 'curved', 'sculptural', 'fluid', 'bentwood', 'organic', 'parametric', 'flowing', 'undulat'];
+  if (ribWords.some((w) => text.includes(w)) && RIBBABLE.has(type)) {
+    over.construction = 'ribbed';
+    const q = text.match(/(\d+(?:\.\d+)?)\s*(?:-|\s)?(inch|in\b|"|mm|cm)\s*(?:-|\s)?wide/);
+    if (q) over.band_width = Math.round(+q[1] * ({ inch: 25.4, in: 25.4, '"': 25.4, cm: 10 }[q[2]] || 1));
+  }
+  const s = defaultSpec(type, over);
+  if (CASE.has(type) && s.construction === 'panel') {
+    let cols = s.columns; const nb = text.match(/(\d)\s*(?:bays|columns|sections)/), nd = text.match(/(\d)\s*drawers?/), ns = text.match(/(\d)\s*shel/);
+    if (nb) { const n = clamp(+nb[1], 1, 6); cols = Array.from({ length: n }, (_, i) => ({ ...cols[i % cols.length] })) }
+    if (nd) Object.assign(cols[cols.length === 1 ? 0 : cols.length >> 1], { front: 'drawers', drawers: +nd[1], shelves: 0 });
+    if (ns) cols.forEach((c) => { if (c.front !== 'drawers') c.shelves = +ns[1] });
+    if (text.includes('open')) cols.forEach((c) => { if (c.front === 'doors') c.front = 'open' });
+    s.columns = cols;
+  }
+  if (text.includes('leg')) { s.base = 'legs'; s.base_height = Math.max(s.base_height, 150) }
+  if (text.includes('plinth')) { s.base = 'plinth'; s.base_height = 80 }
+  const styles = (text.match(/[a-z-]+/g) || []).filter((w) => ['modern', 'minimal', 'scandinavian', 'japandi', 'industrial', 'mid-century', 'rustic', 'classic', 'sculptural', 'organic', 'parametric'].includes(w));
+  if (styles.length) { s.style = [...new Set(styles)].join(', '); s.name = `${pretty(styles[0])} ${pretty(type)}` }
+  s.description = (prompt || s.description).slice(0, 280);
+  return applyHints(s, hints);
+}
+function applyHints(s, h) { const o = { ...s }; for (const k of ['width', 'depth', 'height', 'thickness']) if (h[k]) o[k] = +h[k]; if (h.material) o.material = h.material; if (h.furniture_type) o.furniture_type = h.furniture_type; return normalizeSpec(o) }
+async function aiSpec(prompt, image, hints, onTick) {
+  const sample = window.claude ? await claude.use('sample') : null;
+  if (!sample) return null;
+  let brief = `${AI_PROMPT}\n\nClient brief:\n${prompt || '(no text brief - design from the photo)'}`;
+  const hard = Object.entries(hints).filter(([, v]) => v);
+  if (hard.length) brief += `\n\nHard constraints from the order form (must be respected):\n${hard.map(([k, v]) => `- ${k}: ${v}`).join('\n')}`;
+  if (image) brief += '\n\nThe attached image is the client\'s reference photo of the piece.';
+  const opts = { modelTier: 'default', onText: () => onTick?.('writing') };
+  if (image) opts.images = [image];
+  const raw = await sample.json(brief, opts);
+  return applyHints(normalizeSpec(raw), hints);
+}
+
+// =====================================================================  storage: claude.ai account (db) when allowed, else this browser
+const PLANS = {
+  free: { id: 'free', name: 'Starter', price: 0, gens: 3, formats: ['sketchup'], cnc: false, edit: false, features: ['3 AI designs / month', 'SketchUp export', '3D preview, CNC preview & cut list', 'Match reference tracing', 'Public library'] },
+  pro: { id: 'pro', name: 'Pro', price: 29, gens: 40, formats: ['rhino', 'sketchup', '3dsmax'], cnc: true, edit: true, features: ['40 AI designs / month', 'Rhino + Grasshopper, SketchUp, 3ds Max', 'CNC DXF per part + nested sheets', 'Parametric re-editing', 'Private library'] },
+  studio: { id: 'studio', name: 'Studio', price: 79, gens: null, formats: ['rhino', 'sketchup', '3dsmax'], cnc: true, edit: true, features: ['Unlimited AI designs', 'Everything in Pro', 'Commercial production licence', 'Priority generation'] },
+};
+const store = {
+  mode: 'memory', db: null, uidv: null, designs: [], plan: 'free', mem: {},
+  lsGet(k) { try { return JSON.parse(localStorage.getItem('seshat_' + k)) } catch { return null } },
+  lsSet(k, v) { try { localStorage.setItem('seshat_' + k, JSON.stringify(v)); return true } catch { return false } },
+  async init() {
+    const local = this.lsGet('designs');
+    this.mode = local !== null || this.lsSet('probe', 1) ? 'browser' : 'memory';
+    this.designs = local || []; this.plan = this.lsGet('plan') || 'free';
+    if (!window.claude) return;
+    try {
+      const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+      const id = db && user ? await user.id() : null;
+      if (!db || !id) return;
+      const timer = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000));
+      const snap = await Promise.race([db.collection('data/users/' + id).get(), timer]);
+      this.db = db; this.uidv = id; this.mode = 'account';
+      const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const prof = docs.find((d) => d.id === 'profile');
+      if (prof?.plan) this.plan = prof.plan;
+      const remote = docs.filter((d) => d.id.startsWith('design_')).map((d) => d.design).filter(Boolean);
+      const ids = new Set(remote.map((d) => d.id));
+      this.designs = [...remote, ...this.designs.filter((d) => !ids.has(d.id))].sort((a, b) => b.created - a.created);
+    } catch { /* keep browser/memory mode */ }
+  },
+  async write(key, value) {
+    if (this.mode === 'account') {
+      try { await this.db.collection('data/users/' + this.uidv).doc(key).set(value); return } catch { this.mode = this.lsSet('probe', 1) ? 'browser' : 'memory'; toast('Could not save to your claude.ai account here, so designs are kept in this browser.') }
+    }
+  },
+  persistLocal() { if (this.mode !== 'account') this.lsSet('designs', this.designs.map(strip)); this.lsSet('plan', this.plan) },
+  async save(design) { const i = this.designs.findIndex((d) => d.id === design.id); i >= 0 ? (this.designs[i] = design) : this.designs.unshift(design); this.persistLocal(); await this.write('design_' + design.id, { design: strip(design) }) },
+  async remove(id) { this.designs = this.designs.filter((d) => d.id !== id); this.persistLocal(); if (this.mode === 'account') try { await this.db.collection('data/users/' + this.uidv).doc('design_' + id).delete() } catch { } },
+  async setPlan(p) { this.plan = p; this.persistLocal(); await this.write('profile', { plan: p, updated: Date.now() }) },
+  usage() { const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), 1).getTime(), used = this.designs.filter((d) => d.created >= start && !d.template).length, lim = PLANS[this.plan].gens; return { used, limit: lim, left: lim == null ? Infinity : Math.max(0, lim - used) } },
+};
+const strip = (d) => { const { _c, ...rest } = d; return rest };
+async function shrinkImage(file, max = 900, budget = 170000) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url });
+    const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    let q = .85, data = c.toDataURL('image/jpeg', q);
+    while (data.length > budget && q > .35) { q -= .1; data = c.toDataURL('image/jpeg', q) }
+    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', .9));
+    return { dataUrl: data, blob };
+  } finally { URL.revokeObjectURL(url) }
+}
+
+// =====================================================================  downloads
+let downloadsApi;
+async function saveFile(filename, data) {
+  if (downloadsApi === undefined) downloadsApi = window.claude ? await claude.use('downloads') : null;
+  if (downloadsApi) {
+    try { await downloadsApi.save({ filename, data }); return true }
+    catch (e) { if (e?.code === 'declined') return false; toast(e?.code === 'rate_limited' ? 'Another save is waiting for your confirmation.' : `Could not save: ${e?.message || e?.code}`); return false }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); return true;
+}
+const DIRECT = /\.(csv|svg|json|txt)$/i;
+async function zipOf(list, name) { const z = new JSZip(); for (const f of list) z.file(f.path, f.data); return z.generateAsync({ type: 'blob', compression: 'DEFLATE' }) }
+
+// =====================================================================  3D viewer
+function makeViewer(el, height) {
+  if (!window.THREE) { el.innerHTML = '<div class="muted small" style="padding:20px">3D preview unavailable in this view.</div>'; return { set() { }, explode() { }, select() { }, dispose() { } } }
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, el.clientWidth / height, 10, 100000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(el.clientWidth, height); renderer.shadowMap.enabled = true; el.appendChild(renderer.domElement);
+  scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6b5a48, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-2000, 4000, -3000); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -3000, right: 3000, top: 3000, bottom: -3000, far: 12000 }); scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(6000, 64), new THREE.ShadowMaterial({ opacity: .18 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - .02;
+  const group = new THREE.Group(); scene.add(group);
+  let onPick = null, raf, ex = 0, sel = null, down = null;
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  renderer.domElement.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+    const r = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(mouse, camera); const hit = ray.intersectObjects(group.children, false)[0]; onPick?.(hit ? hit.object.userData.index : null);
+  });
+  const loop = () => { controls.update(); renderer.render(scene, camera); raf = requestAnimationFrame(loop) }; loop();
+  const ro = new ResizeObserver(() => { if (!el.clientWidth) return; camera.aspect = el.clientWidth / height; camera.updateProjectionMatrix(); renderer.setSize(el.clientWidth, height) }); ro.observe(el);
+  const toThree = [0, 2, 1];
+  function ribGeo(p) {
+    const geo = new THREE.ExtrudeGeometry(new THREE.Shape(p.outline.map(([u, v]) => new THREE.Vector2(u, v))), { depth: p.thickness, bevelEnabled: false, curveSegments: 1 });
+    const cut = p.cutAxes, cols = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    cols[0].setComponent(toThree[cut[0]], 1); cols[1].setComponent(toThree[cut[1]], 1); cols[2].setComponent(toThree[p.axis], 1);
+    geo.applyMatrix4(new THREE.Matrix4().makeBasis(...cols)); geo.computeBoundingBox(); const c = new THREE.Vector3(); geo.boundingBox.getCenter(c); geo.translate(-c.x, -c.y, -c.z); geo.computeVertexNormals(); return geo;
+  }
+  function apply() {
+    group.children.forEach((m) => {
+      const { center, dir, index } = m.userData, k = ex * .9;
+      m.position.set(center[0] + dir[0] * k, center[2] + dir[2] * k, center[1] + dir[1] * k);
+      m.material.emissive = new THREE.Color(index === sel ? 0xd9632b : 0); m.material.emissiveIntensity = index === sel ? .55 : 0;
+      m.material.transparent = sel != null && index !== sel; m.material.opacity = sel != null && index !== sel ? .35 : 1;
+    });
+  }
+  return {
+    set(panels) {
+      group.children.forEach((m) => { m.geometry.dispose(); m.material.dispose() }); group.clear();
+      let max = [0, 0, 0]; panels.forEach((p) => (max = [Math.max(max[0], p.x + p.sx), Math.max(max[1], p.y + p.sy), Math.max(max[2], p.z + p.sz)]));
+      const c = max.map((v) => v / 2);
+      panels.forEach((p, i) => {
+        const geo = p.outline ? ribGeo(p) : new THREE.BoxGeometry(p.sx, p.sz, p.sy);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: p.color, roughness: .75, side: p.outline ? THREE.DoubleSide : THREE.FrontSide }));
+        mesh.castShadow = mesh.receiveShadow = true;
+        const ctr = [p.x + p.sx / 2, p.y + p.sy / 2, p.z + p.sz / 2]; mesh.userData = { index: i, center: ctr, dir: [ctr[0] - c[0], ctr[1] - c[1], ctr[2] - c[2]] };
+        mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: 0x3b2f25, transparent: true, opacity: .35 })));
+        group.add(mesh);
+      });
+      const size = Math.max(...max); camera.position.set(c[0] + size * 1.1, max[2] * .9 + size * .5, -size * 1.6); controls.target.set(c[0], c[2], c[1]); controls.update(); apply();
+    },
+    explode(v) { ex = v; apply() }, select(i) { sel = i; apply() }, onPick(fn) { onPick = fn },
+    dispose() { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); renderer.dispose(); renderer.domElement.remove() },
+  };
+}
+
+// =====================================================================  views
+const app = $('#app');
+let viewer = null;
+const plan = () => PLANS[store.plan];
+function setNav(route) {
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + route));
+  $('#planChip').innerHTML = `Account <span class="chip-plan">${esc(plan().name)}</span>`;
+}
+const TEMPLATES = [
+  ['lounge_chair', { name: 'Wave Lounge Chair', style: 'sculptural, parametric ribs', color: '#dcc39a', band_width: 90, rib_gap: 24 }, 'Sculptural armless lounge chair of parallel plywood ribs forming a continuous S-curve wave'],
+  ['bench', { name: 'Arc Ribbed Bench', style: 'parametric, slatted arch', color: '#d6b88a', construction: 'ribbed', band_width: 70, rib_gap: 30, width: 1300, depth: 400, height: 450 }, 'Slatted bench of arched plywood ribs joined by threaded rods'],
+  ['sideboard', { name: 'Oslo Sideboard', style: 'scandinavian, slim legs', material: 'Oak veneered plywood' }, 'Oak sideboard, doors either side and a 3-drawer centre stack on slim legs'],
+  ['tv_unit', { name: 'Kyoto Media Console', style: 'japandi, low', color: '#6b4a2f', material: 'Walnut veneered plywood' }, 'Low walnut media console, open centre bay with drawers left and right'],
+  ['bookshelf', { name: 'Atlas Bookcase', color: '#e3cfa8', width: 1500, columns: [col('open', 4, 0), col('open', 4, 0), col('open', 4, 0)] }, 'Three-bay birch plywood bookcase with four shelves per bay'],
+  ['wardrobe', { name: 'Nord Wardrobe', style: 'classic, flush doors', color: '#f2efe9', material: 'White MDF' }, 'Two-bay flush door wardrobe with hanging space and shelving'],
+  ['nightstand', { name: 'Lune Nightstand', style: 'mid-century', color: '#9b4a2e', material: 'Cherry veneered plywood' }, 'Mid-century bedside table with two drawers on legs'],
+  ['cabinet', { name: 'Forge Utility Cabinet', style: 'industrial', color: '#9a9a96', columns: [col('doors', 2, 0), col('drawers', 0, 4, .8)] }, 'Workshop cabinet with a door bay and four-drawer stack'],
+  ['table', { name: 'Harvest Dining Table', style: 'rustic modern', material: 'Oak veneered plywood' }, 'Six-seat dining table with apron and panel legs'],
+  ['coffee_table', { name: 'Slab Coffee Table', style: 'brutalist minimal', color: '#e3cfa8' }, 'Slab-leg coffee table with a lower shelf'],
+  ['desk', { name: 'Studio Desk', color: '#f2efe9', material: 'White laminated plywood' }, 'Home office desk with slab legs and a shallow drawer shelf'],
+  ['bed', { name: 'Haven Queen Bed', style: 'scandinavian', color: '#e3cfa8' }, 'Queen bed frame with tall headboard and plywood slats'],
+  ['chair', { name: 'Flatpack Chair', style: 'flat-pack modern' }, 'CNC flat-pack plywood dining chair'],
+].map(([t, o, prompt], i) => ({ id: 't' + i, template: true, name: o.name, prompt, spec: defaultSpec(t, { ...o, description: prompt }), created: 0, engine: 'template', formats: ['rhino', 'sketchup', '3dsmax'] }));
+const libCard = (d, actions = '') => { d._c ||= compute(d); return `<div class="card lib"><a class="thumb" href="#design-${d.id}">${thumbSVG(d._c.panels)}</a><div><strong>${esc(d.name)}</strong><div class="muted small">${pretty(d.spec.furniture_type)} · ${d.spec.width}×${d.spec.depth}×${d.spec.height} mm${d.template ? '' : ' · ' + new Date(d.created).toLocaleDateString()}</div><div class="muted small">${d._c.panels.length} parts · ${d._c.nest.count} sheets · ${esc(d.spec.material)}</div></div>${actions}</div>` };
+
+function viewHome() {
+  const wave = TEMPLATES[0], sb = TEMPLATES[2]; wave._c ||= compute(wave);
+  app.innerHTML = `<div class="wrap page">
+  <section class="hero"><div>
+    <p class="eyebrow">AI furniture design to CNC production</p>
+    <h1>From a photo to a cut-ready sheet in minutes.</h1>
+    <p class="lead">Upload a reference photo, describe the piece, and Seshat builds a parametric model: Rhino + Grasshopper, SketchUp and 3ds Max files plus a 2D DXF plan for every part, ready for your CNC router.</p>
+    <div class="row"><a class="btn lg" href="#studio">Start designing, free</a><a class="btn ghost lg" href="#library">Browse the library</a></div>
+    <ul class="ticks"><li>Claude reads your photo</li><li>Trace it to match</li><li>Grasshopper</li><li>SketchUp</li><li>3ds Max</li><li>DXF per part</li><li>Nested sheets</li></ul>
+  </div><div class="hero-art">${thumbSVG(wave._c.panels)}<div class="sheet-tag">${sheetSVG(wave._c.nest.placed, 0)}</div></div></section>
+  <section class="section"><h2>How it works</h2><div class="steps">
+    ${[['01', 'Upload a reference', 'A showroom photo, a sketch, a Pinterest find. A side view works best for curved pieces.'], ['02', 'Describe the brief', '"Walnut sideboard, 1800 wide, three drawers, slim legs." Sizes you give are kept exactly.'], ['03', 'Match your photo', 'Claude traces the shape; you drag the curve onto your photo so the result follows your reference.'], ['04', 'Download and cut', 'CAD files for your program, a DXF per part with drilling, nested sheets and a cut list.']].map(([n, t, d]) => `<div class="card"><b>${n}</b><h3>${t}</h3><p>${d}</p></div>`).join('')}
+  </div></section>
+  <section class="section"><div class="row between"><h2>From the library</h2><a href="#library">See all ${TEMPLATES.length} designs</a></div><div class="grid cards">${TEMPLATES.slice(0, 4).map((d) => libCard(d)).join('')}</div></section>
+  </div>`;
+}
+
+function viewStudio(params) {
+  const u = store.usage(), p = plan(), tpl = params.template ? TEMPLATES.find((t) => t.id === params.template) : null;
+  const st = { image: null, preview: null, formats: p.formats.slice(0, 1), busy: false };
+  app.innerHTML = `<div class="wrap page">
+  <div class="row between"><div><h1>Design studio</h1><p class="muted" style="margin:0">Reference photo + prompt → parametric model → CAD files and CNC plans.</p></div>
+  <div class="card usage"><span>${u.limit == null ? `${u.used} designs this month · unlimited` : `${u.used} of ${u.limit} designs this month`}</span>${u.limit == null ? '' : `<div class="bar"><i style="width:${Math.min(100, u.used / u.limit * 100)}%"></i></div>`}<span class="muted small" id="aiNote">Checking AI…</span></div></div>
+  <form class="studio" id="sf">
+    <div class="card"><h3>1 · Reference photo</h3>
+      <div class="drop" id="drop" tabindex="0" role="button"><div><strong>Drop an image here</strong><br><span class="muted small">or click to browse · JPG, PNG, WEBP · max 8 MB</span></div></div>
+      <input type="file" id="file" accept="image/*" hidden><button type="button" class="btn ghost sm" id="rmImg" hidden>Remove photo</button>
+      ${tpl ? `<div class="alert info small">Remixing <strong>${esc(tpl.name)}</strong>. Add a photo or brief to change it, or generate as is. <a href="#studio">Clear</a></div>` : ''}
+    </div>
+    <div class="card"><h3>2 · Describe it</h3>
+      <textarea id="prompt" rows="6" placeholder="Style, size, material, drawers/shelves/doors, base type…"></textarea>
+      <div class="chips">${['Sculptural lounge chair of curved plywood slats in an S-curve wave', 'Mid-century walnut sideboard 1800 wide, 3 drawers in the middle, doors either side, on legs', 'Japandi oak TV unit 1600x400x480 with an open centre bay', 'Birch plywood bookcase, 3 bays, 5 shelves each, 2000 tall'].map((x) => `<button type="button" class="chip" data-ex="${esc(x)}">${esc(x.slice(0, 40))}…</button>`).join('')}</div>
+      <details><summary class="small" style="cursor:pointer;color:var(--accent)">Exact dimensions and material</summary><div class="adv">
+        <label>Type<select id="h_type"><option value="">Let AI decide</option>${TYPES.map((t) => `<option value="${t}">${pretty(t)}</option>`).join('')}</select></label>
+        ${['width', 'depth', 'height', 'thickness'].map((k) => `<label>${pretty(k)} (mm)<input type="number" min="0" id="h_${k}"></label>`).join('')}
+        <label>Material<input id="h_material" placeholder="e.g. Birch plywood"></label></div></details>
+    </div>
+    <div class="card"><h3>3 · Output</h3>
+      ${[['rhino', 'Rhino + Grasshopper', 'GhPython component · OBJ'], ['sketchup', 'SketchUp', '.dae model · .rb builder'], ['3dsmax', '3ds Max', '.ms MAXScript · .obj']].map(([k, l, f]) => `<label class="fmt ${p.formats.includes(k) ? '' : 'locked'}" data-f="${k}"><input type="checkbox" ${p.formats.includes(k) ? '' : 'disabled'} ${st.formats.includes(k) ? 'checked' : ''}><div><strong>${l}</strong><span class="muted small">${f}</span></div>${p.formats.includes(k) ? '' : '<a class="lock" href="#pricing">Pro</a>'}</label>`).join('')}
+      <div class="fmt on"><input type="checkbox" checked disabled><div><strong>CNC 2D plans</strong><span class="muted small">DXF per part · nested sheets · drawings · cut list${p.cnc ? '' : ' (download on Pro)'}</span></div></div>
+      <div id="sErr"></div><button class="btn full lg" id="go">Generate design</button><div id="prog" class="progress small muted" style="margin-top:10px" hidden></div>
+    </div>
+  </form></div>`;
+  (async () => { const s = window.claude ? await claude.use('sample') : null, lim = s ? await s.limits().catch(() => null) : null; $('#aiNote') && ($('#aiNote').textContent = s ? (lim?.images ? 'AI: Claude reads your photo (uses your Claude account)' : 'AI: Claude (text only in this view)') : 'AI: offline parser (open on claude.ai for Claude)') })();
+  const drop = $('#drop'), file = $('#file');
+  const pick = (f) => {
+    if (!f) return; if (!f.type.startsWith('image/')) return err('Please choose an image file.'); if (f.size > 8 * 1048576) return err('Image must be under 8 MB.');
+    st.image = f; st.preview && URL.revokeObjectURL(st.preview); st.preview = URL.createObjectURL(f); drop.innerHTML = `<img src="${st.preview}" alt="Reference photo">`; $('#rmImg').hidden = false; err('');
+  };
+  const err = (m) => ($('#sErr').innerHTML = m ? `<div class="alert error">${esc(m)}${/limit|plan/.test(m) ? ' <a href="#pricing">Upgrade</a>' : ''}</div>` : '');
+  drop.onclick = () => file.click(); drop.onkeydown = (e) => e.key === 'Enter' && file.click();
+  drop.ondragover = (e) => e.preventDefault(); drop.ondrop = (e) => { e.preventDefault(); pick(e.dataTransfer.files[0]) };
+  file.onchange = () => pick(file.files[0]);
+  $('#rmImg').onclick = () => { st.image = null; drop.innerHTML = '<div><strong>Drop an image here</strong><br><span class="muted small">or click to browse</span></div>'; $('#rmImg').hidden = true };
+  app.querySelectorAll('[data-ex]').forEach((b) => (b.onclick = () => ($('#prompt').value = b.dataset.ex)));
+  app.querySelectorAll('.fmt[data-f]').forEach((l) => l.querySelector('input').addEventListener('change', (e) => { const f = l.dataset.f; st.formats = e.target.checked ? [...new Set([...st.formats, f])] : st.formats.filter((x) => x !== f); l.classList.toggle('on', e.target.checked) }));
+  app.querySelectorAll('.fmt[data-f]').forEach((l) => l.classList.toggle('on', st.formats.includes(l.dataset.f)));
+  $('#sf').onsubmit = async (e) => {
+    e.preventDefault(); if (st.busy) return;
+    const prompt = $('#prompt').value.trim();
+    if (!prompt && !st.image && !tpl) return err('Add a reference photo, a prompt, or both.');
+    if (store.usage().left <= 0) return err(`Monthly limit of ${plan().gens} designs reached. Upgrade your plan for more.`);
+    const hints = { furniture_type: $('#h_type').value, width: $('#h_width').value, depth: $('#h_depth').value, height: $('#h_height').value, thickness: $('#h_thickness').value, material: $('#h_material').value.trim() };
+    st.busy = true; $('#go').disabled = true; err(''); const prog = $('#prog'); prog.hidden = false; const t0 = Date.now();
+    const tick = setInterval(() => (prog.innerHTML = `<span class="spin"></span>Claude is studying your ${st.image ? 'photo' : 'brief'}… ${Math.round((Date.now() - t0) / 1000)} s`), 500);
+    let spec = null, engine = 'offline parser', ref = null;
+    try {
+      if (st.image) ref = await shrinkImage(st.image);
+      const base = tpl ? `Start from this existing design: ${JSON.stringify(tpl.spec)}\nChanges requested: ${prompt || '(none)'}` : prompt;
+      if (prompt || st.image) {
+        try { spec = await aiSpec(base, ref?.blob, hints); if (spec) engine = 'Claude' }
+        catch (ex) { if (!['not_granted', 'sampling_disabled', 'capability_disabled'].includes(ex?.code)) toast(`Claude was unavailable (${ex?.code || 'error'}); used the offline parser.`) }
+      }
+      if (!spec) spec = tpl && !prompt ? applyHints(structuredClone(tpl.spec), hints) : heuristicSpec(tpl && !prompt ? tpl.prompt : prompt, hints);
+      if (ref && !spec.ref_box) spec.ref_box = null;
+      const design = { id: uid(), name: spec.name, prompt, engine, spec, formats: st.formats.length ? st.formats : p.formats.slice(0, 1), created: Date.now(), ref: ref?.dataUrl || null };
+      await store.save(design);
+      location.hash = `design-${design.id}${ref ? '-match' : ''}`;
+    } catch (ex) { err(`Something went wrong: ${ex?.message || ex}`) }
+    finally { clearInterval(tick); st.busy = false; const g = $('#go'); if (g) g.disabled = false; if (prog) prog.hidden = true }
+  };
+}
+
+function viewLibrary() {
+  let cat = '', q = '';
+  app.innerHTML = `<div class="wrap page"><h1>Library</h1><p class="muted">Parametric, CNC-ready designs. Open one to inspect its parts, or remix it with your own photo and brief.</p>
+  <div class="row"><input type="search" id="q" placeholder="Search designs…" style="max-width:340px"></div><div class="chips" id="cats"></div>
+  <div id="mine"></div><h2 class="section" style="padding-top:20px">Templates</h2><div class="grid cards" id="lib"></div></div>`;
+  const draw = () => {
+    $('#cats').innerHTML = ['', ...TYPES].map((t) => `<button class="chip ${cat === t ? 'on' : ''}" data-c="${t}">${t ? pretty(t) : 'All'}</button>`).join('');
+    app.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { cat = b.dataset.c; draw() }));
+    const ok = (d) => (!cat || d.spec.furniture_type === cat) && (!q || (d.name + ' ' + d.prompt).toLowerCase().includes(q));
+    const tl = TEMPLATES.filter(ok), mine = store.designs.filter(ok);
+    $('#lib').innerHTML = tl.map((d) => libCard(d, `<div class="row"><a class="btn ghost sm" href="#design-${d.id}">Inspect</a><a class="btn sm" href="#studio-${d.id}">Remix</a></div>`)).join('') || '<p class="muted">No templates match.</p>';
+    $('#mine').innerHTML = mine.length ? `<h2>Your designs</h2><div class="grid cards">${mine.map((d) => libCard(d)).join('')}</div>` : '';
+  };
+  $('#q').oninput = (e) => { q = e.target.value.toLowerCase(); draw() };
+  draw();
+}
+
+function viewPricing() {
+  app.innerHTML = `<div class="wrap page" style="text-align:center"><p class="eyebrow">Monthly subscription · cancel any time</p><h1>Plans for every workshop</h1>
+  <p class="alert info" style="display:inline-block">Demo billing: plans switch instantly, no card needed.</p>
+  <div class="grid pricing" style="text-align:left;margin-top:22px">${Object.values(PLANS).map((p) => `<div class="card plan ${p.id === 'pro' ? 'feat' : ''}">${p.id === 'pro' ? '<span class="badge">Most popular</span>' : ''}<h3>${p.name}</h3><div class="price"><b>$${p.price}</b> /month</div><ul>${p.features.map((f) => `<li>${f}</li>`).join('')}</ul><button class="btn full ${p.id === 'pro' ? '' : 'ghost'}" data-p="${p.id}" ${store.plan === p.id ? 'disabled' : ''}>${store.plan === p.id ? 'Current plan' : p.price ? `Choose ${p.name}` : 'Switch to Starter'}</button></div>`).join('')}</div></div>`;
+  app.querySelectorAll('[data-p]').forEach((b) => (b.onclick = async () => { await store.setPlan(b.dataset.p); toast(`You're on ${plan().name}.`); route() }));
+}
+
+function viewAccount() {
+  const u = store.usage(), p = plan();
+  const where = { account: 'Saved to your claude.ai account (private to you).', browser: 'Saved in this browser only. Open the artifact on claude.ai signed in as an editor to keep designs in your account.', memory: 'Not saved: this view blocks storage, so designs last until you close the page.' }[store.mode];
+  app.innerHTML = `<div class="wrap page" style="max-width:900px;margin:0 auto"><h1>Account and plan</h1>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+    <div class="card"><h3>Plan</h3><p class="big" style="font-size:30px;margin:0">${p.name}</p><p class="muted small">Demo subscription · $${p.price}/month</p><div class="row"><a class="btn" href="#pricing">${p.id === 'free' ? 'Upgrade' : 'Change plan'}</a>${p.id === 'free' ? '' : '<button class="btn ghost" id="cancel">Cancel</button>'}</div></div>
+    <div class="card"><h3>This month</h3><p class="big" style="font-size:30px;margin:0">${u.used}${u.limit == null ? '' : ` <span class="muted">/ ${u.limit}</span>`}</p>${u.limit == null ? '' : `<div class="bar"><i style="width:${Math.min(100, u.used / u.limit * 100)}%"></i></div>`}<p class="muted small">Formats: ${p.formats.join(', ')} · CNC DXF: ${p.cnc ? 'yes' : 'no'}</p></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Your designs</h3><p class="muted small">${where}</p><div class="grid cards">${store.designs.map((d) => libCard(d)).join('') || '<p class="muted">No designs yet. <a href="#studio">Start one</a>.</p>'}</div></div></div>`;
+  $('#cancel') && ($('#cancel').onclick = async () => { await store.setPlan('free'); toast('Subscription cancelled. You are on Starter.'); route() });
+}
+
+function viewDesign(id, tab0) {
+  const d = TEMPLATES.find((t) => t.id === id) || store.designs.find((x) => x.id === id);
+  if (!d) { app.innerHTML = `<div class="wrap page"><h2>Design not found</h2><p class="muted">It may have been saved in another browser.</p><a href="#library">Back to the library</a></div>`; return }
+  d._c = compute(d);
+  const own = !d.template, p = plan(), st = { tab: tab0 || 'parts', sel: null, ex: 0 };
+  const render = () => {
+    const c = d._c, s = d.spec, ribs = c.panels.filter((q) => q.role === 'rib').length, drills = c.panels.reduce((a, q) => a + q.holes.length, 0);
+    const yieldPct = (100 * c.area / Math.max(c.nest.count * SHEET_W * SHEET_H / 1e6, 1e-9)).toFixed(1);
+    app.innerHTML = `<div class="wrap page">
+    <div class="row between" style="align-items:flex-start"><div><p class="eyebrow">${pretty(s.furniture_type)} · ${d.template ? 'Library template' : `Generated by ${esc(d.engine)}`}</p><h1>${esc(s.name)}</h1><p class="muted" style="margin:0;max-width:760px">${esc(s.description || d.prompt)}</p></div>
+    <div class="row">${own ? '<button class="btn" id="toDl">⬇ Download files</button><button class="btn ghost" id="del">Delete</button>' : `<a class="btn" href="#studio-${d.id}">Remix this design</a>`}</div></div>
+    <div class="dgrid"><div class="card vcard"><div class="viewer" id="viewer"></div><div class="vbar"><label class="small row">Explode <input type="range" id="ex" min="0" max="1" step=".01" value="${st.ex}"></label><span class="small" id="selInfo"></span></div></div>
+    <aside class="card"><h3>Specification</h3><dl>
+      <dt>Overall</dt><dd>${s.width} × ${s.depth} × ${s.height} mm</dd><dt>Material</dt><dd>${esc(s.material)}, ${s.thickness} mm${s.construction === 'ribbed' ? '' : ` (back ${s.back_thickness} mm)`}</dd>
+      <dt>Style</dt><dd>${esc(s.style)}</dd><dt>Build</dt><dd>${s.construction === 'ribbed' ? `${ribs} curved ribs · ${s.band_width} mm band · ${s.rib_gap} mm gaps` : `Flat panels · base ${s.base}${s.base_height ? `, ${s.base_height} mm` : ''}`}</dd>
+      <dt>Parts</dt><dd>${c.panels.length} panels · ${drills} drill ops</dd><dt>Sheets</dt><dd>${c.nest.count} × 2440×1220 · ${yieldPct}% yield</dd></dl>
+      <div class="swatch" style="background:${s.color}"></div>${d.prompt ? `<h4>Brief</h4><p class="small muted">${esc(d.prompt)}</p>` : ''}${d.ref ? `<h4>Reference</h4><img src="${d.ref}" alt="Reference photo" style="border-radius:10px">` : ''}</aside></div>
+    <div class="tabs">${[['match', 'Match reference'], ['parts', 'CNC parts'], ['sheets', 'Nested sheets'], ['downloads', 'Downloads'], ['edit', 'Edit parameters']].map(([k, l]) => `<button data-t="${k}" class="${st.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div id="tab"></div></div>`;
+    viewer?.dispose(); viewer = makeViewer($('#viewer'), $('#viewer').clientHeight || 440); viewer.set(c.panels); viewer.explode(st.ex); viewer.select(st.sel);
+    viewer.onPick((i) => { st.sel = i; viewer.select(i); selInfo() });
+    const selInfo = () => { const q = st.sel != null ? c.panels[st.sel] : null; $('#selInfo').innerHTML = q ? `<strong>${esc(q.name)}</strong> · ${q.cutSize[0].toFixed(0)}×${q.cutSize[1].toFixed(0)}×${q.thickness} mm <button class="link" id="clr">clear</button>` : '<span class="muted">Drag to orbit · scroll to zoom · click a part</span>'; $('#clr') && ($('#clr').onclick = () => { st.sel = null; viewer.select(null); selInfo() }) };
+    selInfo();
+    $('#ex').oninput = (e) => { st.ex = +e.target.value; viewer.explode(st.ex) };
+    app.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { st.tab = b.dataset.t; app.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); drawTab() }));
+    $('#toDl') && ($('#toDl').onclick = () => { st.tab = 'downloads'; app.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x.dataset.t === 'downloads')); drawTab(); $('.tabs').scrollIntoView({ behavior: 'smooth' }) });
+    $('#del') && ($('#del').onclick = async (e) => { if (e.target.dataset.sure) { await store.remove(d.id); location.hash = 'studio' } else { e.target.dataset.sure = 1; e.target.textContent = 'Click again to delete' } });
+    drawTab();
+  };
+  const regen = async (spec, msg) => { d.spec = normalizeSpec(spec); d.name = d.spec.name; d._c = compute(d); await store.save(d); render(); if (msg) toast(msg) };
+  const drawTab = () => {
+    const el = $('#tab'), c = d._c;
+    if (st.tab === 'parts') {
+      const secs = {}; c.panels.forEach((q, i) => (secs[q.section] ||= []).push([q, i]));
+      el.innerHTML = `<div class="legend"><span><i style="background:#c0392b"></i>Profile cut</span><span><i style="background:${HOLE_COLOR.confirmat}"></i>Ø7 confirmat</span><span><i style="background:${HOLE_COLOR.shelf_pin}"></i>Ø5×12 shelf pin</span><span><i style="background:${HOLE_COLOR.hinge_cup}"></i>Ø35×13 hinge cup</span><span><i style="background:${HOLE_COLOR.rod}"></i>Ø10 rod</span></div>` +
+        Object.entries(secs).map(([sec, ps]) => `<h3 style="margin-top:14px">${esc(pretty(sec.replace(/^bay(\d+)/, 'Bay $1')))} <span class="muted small">· ${ps.length} parts</span></h3><div class="grid parts">${ps.map(([q, i]) => `<button class="card part ${st.sel === i ? 'on' : ''}" data-i="${i}">${partSVG(q)}<strong>${esc(q.name)}</strong><span class="muted small">${q.cutSize[0].toFixed(0)} × ${q.cutSize[1].toFixed(0)} × ${q.thickness} mm · ${q.holes.length} holes</span></button>`).join('')}</div>`).join('');
+      el.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { st.sel = +b.dataset.i; viewer.select(st.sel); el.querySelectorAll('.part').forEach((x) => x.classList.toggle('on', x === b)); $('.dgrid').scrollIntoView({ behavior: 'smooth' }) }));
+    } else if (st.tab === 'sheets') {
+      el.innerHTML = `<div class="grid sheets">${Array.from({ length: c.nest.count }, (_, k) => `<div class="card"><h4 style="margin-top:0">Sheet ${k + 1} · ${c.nest.placed.find((q) => q.sheet === k).p.thickness} mm</h4>${sheetSVG(c.nest.placed, k)}</div>`).join('')}</div>`;
+    } else if (st.tab === 'downloads') drawDownloads(el);
+    else if (st.tab === 'edit') drawEdit(el);
+    else drawMatch(el);
+  };
+  const drawDownloads = (el) => {
+    if (!own) { el.innerHTML = `<div class="card"><p>Templates can be downloaded once you remix them into your own studio. Remixing without changes doesn't call the AI.</p><a class="btn" href="#studio-${d.id}">Remix to download</a></div>`; return }
+    const fs = files(d, p), groups = [['rhino', 'Rhino + Grasshopper', 'Paste the .py into a GhPython / Python 3 component to build solids in Rhino 7/8 (with explode and flat-layout outputs), or File > Open the .obj.'], ['sketchup', 'SketchUp', 'File > Import the .dae, or run the .rb in the Ruby Console to build named groups, then Save As .skp.'], ['3dsmax', '3ds Max', 'Scripting > Run Script on the .ms (named parts in mm, then Save As .max), or import the .obj.'], ['cnc', 'CNC 2D plans', 'One DXF per part (layers CUT_OUTSIDE, DRILL_*, POCKET_HINGE), nested 2440×1220 sheets, front/side/top drawings and the cut list.']];
+    const unlocked = groups.filter(([k]) => fs[k].length), all = unlocked.flatMap(([k]) => fs[k]);
+    const locked = (k) => (k === 'cnc' ? !p.cnc : !p.formats.includes(k));
+    el.innerHTML = `<div class="card dl-all"><div><h3 style="margin:0 0 4px">Download everything</h3><p class="muted small" style="margin:0">${unlocked.map((g) => g[1]).join(' · ')}: ${all.length} files in one .zip</p></div><button class="btn lg" id="dlAll">⬇ Download all (.zip)</button></div>` +
+      groups.map(([k, title, hint]) => `<div class="card" style="margin-top:12px"><div class="dl-head"><div><h3 style="margin:0 0 4px">${title}</h3><p class="muted small">${hint}</p></div>${locked(k) ? '<a class="btn ghost" href="#pricing">Upgrade to unlock</a>' : `<div class="row"><button class="btn ghost sm" data-show="${k}">Show ${fs[k].length} files</button><button class="btn sm" data-zip="${k}">⬇ .zip</button></div>`}</div><ul class="flist" id="fl_${k}" hidden>${fs[k].map((f, i) => `<li><span class="fname" title="${esc(f.name)}">${esc(f.name)}</span><span class="muted small">${f.label} · ${fmtBytes(f.size)}</span><button class="btn ghost sm" data-file="${k}:${i}" title="${DIRECT.test(f.name) ? 'Download' : 'Download (in a .zip)'}">⬇${DIRECT.test(f.name) ? '' : ' .zip'}</button></li>`).join('')}</ul></div>`).join('') +
+      `<p class="small muted">Single CAD and DXF files arrive inside a small .zip (the claude.ai page can only save common file types). <button class="link" id="dlSpec">Parametric spec (.json)</button></p>`;
+    const busy = async (btn, fn) => { const t = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing…'; try { await fn() } finally { btn.disabled = false; btn.textContent = t } };
+    const base = safe(d.spec.name);
+    $('#dlAll').onclick = (e) => busy(e.target, async () => saveFile(`${base}_all.zip`, await zipOf([...all, { path: 'spec.json', data: JSON.stringify(d.spec, null, 2) }])));
+    el.querySelectorAll('[data-zip]').forEach((b) => (b.onclick = () => busy(b, async () => saveFile(`${base}_${b.dataset.zip}.zip`, await zipOf(fs[b.dataset.zip])))));
+    el.querySelectorAll('[data-show]').forEach((b) => (b.onclick = () => { const l = $('#fl_' + b.dataset.show); l.hidden = !l.hidden; b.textContent = l.hidden ? `Show ${fs[b.dataset.show].length} files` : 'Hide files' }));
+    el.querySelectorAll('[data-file]').forEach((b) => (b.onclick = () => busy(b, async () => { const [k, i] = b.dataset.file.split(':'), f = fs[k][+i]; DIRECT.test(f.name) ? await saveFile(f.name, new Blob([f.data])) : await saveFile(f.name.replace(/\.[^.]+$/, '') + '.zip', await zipOf([{ path: f.name, data: f.data }])) })));
+    $('#dlSpec').onclick = () => saveFile(`${base}_spec.json`, new Blob([JSON.stringify(d.spec, null, 2)]));
+  };
+  const drawEdit = (el) => {
+    if (!own) { el.innerHTML = `<div class="card"><p>Remix this design to edit its parameters.</p><a class="btn" href="#studio-${d.id}">Remix</a></div>`; return }
+    if (!p.edit) { el.innerHTML = `<div class="card"><p>Parametric re-editing is available on Pro and Studio. Match reference tracing works on every plan.</p><a class="btn" href="#pricing">Upgrade</a></div>`; return }
+    const s = structuredClone(d.spec), isCase = () => s.construction !== 'ribbed' && CASE.has(s.furniture_type);
+    const paint = () => {
+      el.innerHTML = `<div class="card"><div class="adv"><label>Name<input id="e_name" value="${esc(s.name)}"></label>
+      ${['width', 'depth', 'height', 'thickness', 'back_thickness', 'base_height', 'top_overhang'].map((k) => `<label>${pretty(k)} (mm)<input type="number" data-n="${k}" value="${s[k]}"></label>`).join('')}
+      <label>Base<select id="e_base">${['none', 'plinth', 'legs', 'slab'].map((b) => `<option ${s.base === b ? 'selected' : ''}>${b}</option>`).join('')}</select></label>
+      <label>Material<input id="e_mat" value="${esc(s.material)}"></label><label>Finish colour<input type="color" id="e_col" value="${s.color}"></label>
+      <label>Construction<select id="e_con"><option value="panel" ${s.construction === 'panel' ? 'selected' : ''}>Flat panels</option><option value="ribbed" ${s.construction === 'ribbed' ? 'selected' : ''}>Curved ribs</option></select></label>
+      ${s.construction === 'ribbed' ? `<label>Rib band depth (mm)<input type="number" data-n="band_width" value="${s.band_width}"></label><label>Gap between ribs (mm)<input type="number" data-n="rib_gap" value="${s.rib_gap}"></label>` : ''}</div>
+      ${isCase() ? `<h4>Bays (left to right)</h4>${s.columns.map((c, i) => `<div class="bay"><strong>Bay ${i + 1}</strong><label>Front<select data-cf="${i}">${['open', 'doors', 'drawers'].map((f) => `<option ${c.front === f ? 'selected' : ''}>${f}</option>`).join('')}</select></label><label>${c.front === 'drawers' ? 'Drawers' : 'Shelves'}<input type="number" min="0" max="12" data-cc="${i}" value="${c.front === 'drawers' ? c.drawers : c.shelves}"></label><label>Width ratio<input type="number" step=".1" min=".2" data-cw="${i}" value="${c.width_ratio}"></label><button class="btn ghost sm" data-cr="${i}" ${s.columns.length < 2 ? 'disabled' : ''}>Remove</button></div>`).join('')}<button class="btn ghost sm" id="addBay" style="margin-top:8px" ${s.columns.length >= 6 ? 'disabled' : ''}>+ Add bay</button>` : ''}
+      <div class="row" style="margin-top:14px"><button class="btn lg" id="eSave">Regenerate model and CNC files</button><span class="muted small">Updates the 3D view, parts, sheets and every download.</span></div></div>`;
+      el.querySelectorAll('[data-n]').forEach((i) => (i.oninput = () => (s[i.dataset.n] = +i.value)));
+      $('#e_name').oninput = (e) => (s.name = e.target.value); $('#e_base').onchange = (e) => (s.base = e.target.value); $('#e_mat').oninput = (e) => (s.material = e.target.value); $('#e_col').oninput = (e) => (s.color = e.target.value);
+      $('#e_con').onchange = (e) => { s.construction = e.target.value; if (s.construction === 'ribbed' && !RIBBABLE.has(s.furniture_type)) s.furniture_type = 'lounge_chair'; paint() };
+      el.querySelectorAll('[data-cf]').forEach((i) => (i.onchange = () => { s.columns[+i.dataset.cf].front = i.value; paint() }));
+      el.querySelectorAll('[data-cc]').forEach((i) => (i.oninput = () => { const c = s.columns[+i.dataset.cc]; c.front === 'drawers' ? (c.drawers = +i.value) : (c.shelves = +i.value) }));
+      el.querySelectorAll('[data-cw]').forEach((i) => (i.oninput = () => (s.columns[+i.dataset.cw].width_ratio = +i.value)));
+      el.querySelectorAll('[data-cr]').forEach((b) => (b.onclick = () => { s.columns.splice(+b.dataset.cr, 1); paint() }));
+      $('#addBay') && ($('#addBay').onclick = () => { s.columns.push(col('open', 2, 0)); paint() });
+      $('#eSave').onclick = () => { st.tab = 'edit'; regen(s, 'Regenerated.') };
+    };
+    paint();
+  };
+  const drawMatch = (el) => {
+    if (!own) { el.innerHTML = `<div class="card"><p>Remix this design into your studio to match it against your own reference photo.</p><a class="btn" href="#studio-${d.id}">Remix</a></div>`; return }
+    mountTracer(el, d, async (patch) => { st.tab = 'match'; await regen({ ...d.spec, ...patch }, 'Saved. The model, CAD files and CNC plans were regenerated from your trace.') }, async (dataUrl) => { d.ref = dataUrl; await store.save(d); render() });
+  };
+  render();
+}
+
+// =====================================================================  Match reference tracer
+function mountTracer(el, d, onSave, onRef) {
+  const s = d.spec;
+  if (!d.ref) {
+    el.innerHTML = `<div class="card"><h3>Add your reference photo</h3><p class="muted">Upload a side view of the piece you want. You'll trace its curve on the photo so the model matches it exactly.</p><input type="file" id="tRef" accept="image/*" hidden><button class="btn" id="tUp">Upload reference photo</button></div>`;
+    $('#tUp').onclick = () => $('#tRef').click(); $('#tRef').onchange = async (e) => { const f = e.target.files[0]; if (f) onRef((await shrinkImage(f)).dataUrl) }; return;
+  }
+  const st = { box: s.ref_box ? { ...s.ref_box } : { x: .15, y: .15, w: .7, h: .7 }, flip: s.ref_flip, pts: s.profile.length >= 3 && s.construction === 'ribbed' ? s.profile.map((q) => ({ ...q })) : presetFor(RIBBABLE.has(s.furniture_type) ? s.furniture_type : 'lounge_chair'), width: s.width, depth: s.depth, height: s.height, band: s.band_width, gap: s.rib_gap, keep: true, mode: 'move', op: .55, hist: [], ratio: .75 };
+  const VW = 1000;
+  el.innerHTML = `${s.construction !== 'ribbed' ? '<div class="alert info">Tracing a curve turns this into a <strong>curved-rib</strong> design (sculptural, wavy or slatted pieces). Boxy pieces like cabinets are matched with the sizes under Edit parameters.</div>' : ''}
+  <div class="card" style="margin-bottom:12px"><strong>Match the model to your photo</strong><ol class="muted small" style="margin:6px 0 0;padding-left:20px"><li>Drag the orange box corners so it tightly frames the furniture.</li><li>Place points along the <em>middle</em> of the curved band, end to end. Click to add (in Add mode), drag to move, double-click to delete.</li><li>Adjust band depth until the blue shape covers the slats in the photo, then save.</li></ol></div>
+  <div class="tracer-grid"><div class="card" style="padding:12px"><div class="canvas" id="tc"><img id="timg" src="${d.ref}" alt="Reference photo" draggable="false"><svg id="tsvg" preserveAspectRatio="none"></svg></div>
+    <div class="row" style="padding-top:10px"><div class="seg"><button data-m="add">+ Add points</button><button data-m="move">Move</button></div><button class="btn ghost sm" id="tUndo">Undo</button><button class="btn ghost sm" id="tClear">Clear curve</button><button class="btn ghost sm" id="tFlip"></button><label class="small row">Overlay <input type="range" id="tOp" min=".1" max=".9" step=".05" value="${st.op}"></label></div></div>
+  <div class="card" style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">Real-world size</h3>
+    <label>Width across ribs (mm)<input type="number" id="tW" value="${st.width}"></label><label>Depth, front to back (mm)<input type="number" id="tD" value="${st.depth}"></label><label>Height (mm)<input type="number" id="tH" value="${st.height}"></label>
+    <label class="row" style="color:var(--ink)"><input type="checkbox" id="tK" checked>Height follows the photo's proportions</label>
+    <label><span>Band depth of each rib: <b id="tBv">${st.band}</b> mm</span><input type="range" id="tB" min="30" max="200" value="${st.band}"></label>
+    <label>Gap between ribs (mm)<input type="number" id="tG" min="3" max="300" value="${st.gap}"></label>
+    <p class="muted small" id="tInfo" style="margin:0"></p><div id="tMsg"></div>
+    <button class="btn full lg" id="tSave">Save and regenerate model</button><button class="link small" id="tRep">Replace reference photo</button><input type="file" id="tRef" accept="image/*" hidden></div></div>`;
+  const svg = $('#tsvg'), img = $('#timg'), tc = $('#tc');
+  const VH = () => VW * st.ratio, eb = () => Math.min(st.band, st.depth / 3, st.height / 3);
+  const mm2svg = ([cy, cz]) => { const fx = st.flip ? 1 - cy / st.depth : cy / st.depth; return [(st.box.x + fx * st.box.w) * VW, (st.box.y + (1 - cz / st.height) * st.box.h) * VH()] };
+  const toSvg = (q) => mm2svg([eb() / 2 + q.y * (st.depth - eb()), eb() / 2 + q.z * (st.height - eb())]);
+  const fromSvg = ([sx, sy]) => { let fx = (sx / VW - st.box.x) / st.box.w; if (st.flip) fx = 1 - fx; const cz = (1 - (sy / VH() - st.box.y) / st.box.h) * st.height; return { y: clamp((fx * st.depth - eb() / 2) / (st.depth - eb()), 0, 1), z: clamp((cz - eb() / 2) / (st.height - eb()), 0, 1) } };
+  const keepRatio = () => { if (!st.keep) return; const h = Math.round(clamp(st.depth * (st.box.h * st.ratio) / st.box.w, 150, 2800)); if (h !== st.height) { st.height = h; $('#tH').value = h } };
+  const draw = () => {
+    const vh = VH(); svg.setAttribute('viewBox', `0 0 ${VW} ${vh}`); svg.classList.toggle('adding', st.mode === 'add');
+    let band = '', centre = '';
+    if (st.pts.length >= 2) {
+      const ol = bandOutline(catmull(st.pts.map((q) => [eb() / 2 + q.y * (st.depth - eb()), eb() / 2 + q.z * (st.height - eb())]), 10), eb() / 2).map(mm2svg);
+      band = `<path class="t-band" style="fill-opacity:${st.op}" d="M${ol.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' L')} Z"/>`;
+      centre = `<path class="t-center" d="M${catmull(st.pts.map(toSvg), 8).map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' L')}"/>`;
+    }
+    const [x0, y0, x1, y1] = [st.box.x * VW, st.box.y * vh, (st.box.x + st.box.w) * VW, (st.box.y + st.box.h) * vh];
+    svg.innerHTML = `<rect class="t-box" data-k="box" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}"/>${band}${centre}` +
+      st.pts.map((q, i) => { const [x, y] = toSvg(q); return `<g class="t-pt" data-k="pt" data-i="${i}"><circle cx="${x}" cy="${y}" r="15" fill="transparent"/><circle class="dot ${i === 0 ? 'first' : i === st.pts.length - 1 ? 'last' : ''}" cx="${x}" cy="${y}" r="9"/><text x="${x}" y="${y - 14}" text-anchor="middle">${i + 1}</text></g>` }).join('') +
+      `<rect class="t-handle" data-k="tl" x="${x0 - 10}" y="${y0 - 10}" width="20" height="20"/><rect class="t-handle" data-k="br" x="${x1 - 10}" y="${y1 - 10}" width="20" height="20"/><text class="t-front" x="${st.flip ? x1 - 6 : x0 + 6}" y="${y1 - 8}" text-anchor="${st.flip ? 'end' : 'start'}">FRONT</text>`;
+    el.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === st.mode));
+    $('#tFlip').textContent = `Front is on the ${st.flip ? 'right' : 'left'} ⇄`; $('#tUndo').disabled = !st.hist.length;
+    $('#tInfo').textContent = `${st.pts.length} points · about ${Math.max(2, Math.floor((st.width + st.gap) / (s.thickness + st.gap)))} ribs of ${s.thickness} mm`;
+    $('#tSave').disabled = st.pts.length < 3;
+  };
+  const sp = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [clamp(q.x, 0, VW), clamp(q.y, 0, VH())] };
+  const remember = () => { st.hist.push({ pts: st.pts.map((q) => ({ ...q })), box: { ...st.box } }); if (st.hist.length > 30) st.hist.shift() };
+  // Pointer capture retargets click/dblclick to the svg, so hits are decided here at pointerdown.
+  let drag = null, moved = false, downHit = null, lastTap = null;
+  svg.addEventListener('pointerdown', (e) => {
+    const t = e.target.closest('[data-k]'); downHit = null;
+    if (!t) return; const k = t.dataset.k;
+    if (k === 'box' && st.mode !== 'move') return;
+    downHit = k;
+    if (k === 'pt') {
+      const i = +t.dataset.i, now = Date.now();
+      if (lastTap && lastTap.i === i && now - lastTap.t < 400) { lastTap = null; remember(); st.pts.splice(i, 1); drag = null; draw(); return } // double-tap deletes
+      lastTap = { i, t: now };
+    }
+    e.preventDefault(); svg.setPointerCapture(e.pointerId); remember(); moved = false;
+    drag = { k, i: +t.dataset.i, start: sp(e), box0: { ...st.box } };
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (!drag) return; moved = true; const [x, y] = sp(e);
+    if (drag.k === 'pt') st.pts[drag.i] = fromSvg([x, y]);
+    else if (drag.k === 'tl') { const ex = drag.box0.x + drag.box0.w, ey = drag.box0.y + drag.box0.h, nx = Math.min(x / VW, ex - .05), ny = Math.min(y / VH(), ey - .05); st.box = { x: nx, y: ny, w: ex - nx, h: ey - ny }; keepRatio() }
+    else if (drag.k === 'br') { st.box = { ...st.box, w: Math.max(.05, x / VW - st.box.x), h: Math.max(.05, y / VH() - st.box.y) }; keepRatio() }
+    else if (drag.k === 'box') st.box = { ...drag.box0, x: clamp(drag.box0.x + (x - drag.start[0]) / VW, 0, 1 - drag.box0.w), y: clamp(drag.box0.y + (y - drag.start[1]) / VH(), 0, 1 - drag.box0.h) };
+    draw();
+  });
+  const end = () => { if (drag && !moved) st.hist.pop(); drag = null };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  svg.addEventListener('click', (e) => {
+    const hit = downHit; downHit = null;
+    if ((hit && hit !== 'box') || st.mode !== 'add') return;
+    const q = sp(e), np = fromSvg(q); remember();
+    if (st.pts.length < 2) st.pts.push(np);
+    else {
+      const sv = st.pts.map(toSvg); let best = { d: Math.hypot(q[0] - sv[sv.length - 1][0], q[1] - sv[sv.length - 1][1]), at: st.pts.length };
+      const df = Math.hypot(q[0] - sv[0][0], q[1] - sv[0][1]); if (df < best.d) best = { d: df, at: 0 };
+      for (let i = 0; i < sv.length - 1; i++) { const [ax, ay] = sv[i], [bx, by] = sv[i + 1], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1, t = clamp(((q[0] - ax) * (bx - ax) + (q[1] - ay) * (by - ay)) / L2, 0, 1); if (t <= 0 || t >= 1) continue; const dd = Math.hypot(q[0] - (ax + t * (bx - ax)), q[1] - (ay + t * (by - ay))); if (dd < best.d) best = { d: dd, at: i + 1 } }
+      st.pts.splice(best.at, 0, np);
+    }
+    draw();
+  });
+  el.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { st.mode = b.dataset.m; draw() }));
+  $('#tUndo').onclick = () => { const h = st.hist.pop(); if (h) { st.pts = h.pts; st.box = h.box; draw() } };
+  $('#tClear').onclick = () => { remember(); st.pts = []; st.mode = 'add'; draw() };
+  $('#tFlip').onclick = () => { st.flip = !st.flip; draw() };
+  $('#tOp').oninput = (e) => { st.op = +e.target.value; draw() };
+  $('#tW').oninput = (e) => { st.width = +e.target.value || st.width; draw() };
+  $('#tD').oninput = (e) => { st.depth = clamp(+e.target.value || st.depth, 150, 2500); keepRatio(); draw() };
+  $('#tH').oninput = (e) => { st.height = clamp(+e.target.value || st.height, 150, 2800); draw() };
+  $('#tH').disabled = true;
+  $('#tK').onchange = (e) => { st.keep = e.target.checked; $('#tH').disabled = st.keep; keepRatio(); draw() };
+  $('#tB').oninput = (e) => { st.band = +e.target.value; $('#tBv').textContent = st.band; draw() };
+  $('#tG').oninput = (e) => { st.gap = clamp(+e.target.value || st.gap, 3, 300); draw() };
+  $('#tRep').onclick = () => $('#tRef').click(); $('#tRef').onchange = async (e) => { const f = e.target.files[0]; if (f) onRef((await shrinkImage(f)).dataUrl) };
+  $('#tSave').onclick = async () => {
+    if (st.pts.length < 3) return;
+    const type = RIBBABLE.has(s.furniture_type) ? s.furniture_type : 'lounge_chair';
+    await onSave({ construction: 'ribbed', furniture_type: type, profile: st.pts, ref_box: st.box, ref_flip: st.flip, band_width: st.band, rib_gap: st.gap, width: st.width, depth: st.depth, height: st.height });
+  };
+  const ready = () => { st.ratio = img.naturalHeight / img.naturalWidth || .75; tc.style.aspectRatio = `${1 / st.ratio}`; keepRatio(); draw() };
+  img.complete && img.naturalWidth ? ready() : (img.onload = ready);
+  draw();
+}
+
+// =====================================================================  router
+function route() {
+  const h = (location.hash || '#home').slice(1);
+  viewer?.dispose(); viewer = null; window.scrollTo(0, 0);
+  let m;
+  if ((m = h.match(/^design-([a-z0-9]+?)(?:-(match|parts|sheets|downloads|edit))?$/))) { setNav('design'); viewDesign(m[1], m[2]) }
+  else if ((m = h.match(/^studio(?:-(t\d+))?$/))) { setNav('studio'); viewStudio({ template: m[1] }) }
+  else if (h === 'library') { setNav('library'); viewLibrary() }
+  else if (h === 'pricing') { setNav('pricing'); viewPricing() }
+  else if (h === 'account') { setNav('account'); viewAccount() }
+  else { setNav('home'); viewHome() }
+}
+addEventListener('hashchange', route);
+route();
+store.init().then(() => { route(); $('#engineNote').textContent = { account: 'Designs saved to your claude.ai account', browser: 'Designs saved in this browser', memory: 'Designs kept until you close this page' }[store.mode] });
+window.__seshat = { buildPanels, defaultSpec, normalizeSpec, files, heuristicSpec, compute, PLANS, store, TEMPLATES };
+}
+</script>
